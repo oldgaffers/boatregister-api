@@ -1,7 +1,13 @@
-from golds3 import getMember
+from tables import queryOrScan
+
+def getMember(id):
+    items, total = queryOrScan('members', 'id', [id], ['firstname','email'])
+    if total == 1:
+        return items[0]
+    return None
 
 def getDear(members):
-    n = [o['Firstname'] for o in members]
+    n = [o['firstname'] for o in members]
     if len(n) > 0:
         return ' and '.join(n)
     return "folks"
@@ -27,7 +33,7 @@ def compose_contact(body):
     text.append("You can contact us by replying to this email or via our website oga.org.uk.")
     mail = { 'subject': 'hello from an OGA member' }
     mail['message'] = "\n".join(text)
-    mail['to'] = [member['Email']]
+    mail['to'] = [member['email']]
     # print('compose_contact', mail)
     return mail
 

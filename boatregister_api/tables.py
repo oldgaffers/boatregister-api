@@ -80,7 +80,7 @@ def gets(scope, table, qsp, timestamp):
     total = 0
     try:
         if table == 'place':
-            return geocode(dynamodb, qsp, timestamp) 
+            return geocode(dynamodb, qsp, timestamp=None) 
         if table == 'builder':
             if 'builder' not in qsp:
                 return {
