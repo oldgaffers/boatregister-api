@@ -170,13 +170,16 @@ def posts(scope, table, body):
         }
     if table == 'contact':
         id = body.get('id', None)
-        items, total = queryOrScan('members', 'id', [id], ['firstname','email'])
-        if total != 1:
+        membership = body.get('membership', None)
+        ddb_table = dynamodb.Table('members')
+        items, total = queryOrScan(ddb_table, 'membership', [membership], ['id','firstname','email'])
+        if total == 0:
             return {
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
-        return sendmail(compose_contact(body, items[0]))
+        member = [item for item in items if item['id'] == id]
+        return sendmail(compose_contact(body, member[0]))
     if table == 'enquiry':
         return enquiry(body)
     if table == 'profile':
