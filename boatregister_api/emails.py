@@ -1,23 +1,10 @@
-from tables import queryOrScan
-
-def getMember(id):
-    items, total = queryOrScan('members', 'id', [id], ['firstname','email'])
-    if total == 1:
-        return items[0]
-    return None
-
 def getDear(members):
     n = [o['firstname'] for o in members]
     if len(n) > 0:
         return ' and '.join(n)
     return "folks"
 
-def compose_contact(body):
-    id = body.get('id', body.get('member', None))
-    # print('compose_contact', id)
-    if id is None:
-        return None
-    member = getMember(id)
+def compose_contact(body, member):
     dear = getDear([member])
     your = 'your '
     name = 'an OGA member'

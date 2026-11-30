@@ -169,7 +169,14 @@ def posts(scope, table, body):
             'body': json.dumps("triggered update from boatregister")
         }
     if table == 'contact':
-        return sendmail(compose_contact(body))
+        id = body.get('id', None)
+        items, total = queryOrScan('members', 'id', [id], ['firstname','email'])
+        if total != 1:
+            return {
+                'statusCode': 400,
+                'body': json.dumps("bad input")
+            }
+        return sendmail(compose_contact(body, items[0]))
     if table == 'enquiry':
         return enquiry(body)
     if table == 'profile':
