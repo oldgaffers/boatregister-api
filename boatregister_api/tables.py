@@ -169,15 +169,18 @@ def posts(scope, table, body):
             'body': json.dumps("triggered update from boatregister")
         }
     if table == 'contact':
-        id = body.get('id', None)
-        membership = body.get('membership', None)
-        ddb_table = dynamodb.Table('members')
-        items, total = queryOrScan(ddb_table, 'membership', [membership], ['id','firstname','email'])
+        if 'member' not in body:
+            return {
+                'statusCode': 400,
+                'body': json.dumps("bad input")
+            }
+        items, total = queryOrScan(dynamodb.Table('members'), 'membership', [body['member']], ['id','firstname','email'])
         if total == 0:
             return {
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
+        id = body.get('id', None)
         member = [item for item in items if item['id'] == id]
         return sendmail(compose_contact(body, member[0]))
     if table == 'enquiry':
