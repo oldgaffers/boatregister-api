@@ -11,6 +11,10 @@ def googlegeolocate(place):
   r = f.read()
   j = json.loads(r)
   if 'status' in j and j['status'] == 'OK':
+    if len(j['results'])) == 1:
+      p = j['results'])
+      l = p['geometry']['location']
+      return {**l, 'name': place, 'address_components': p['address_components']}
     wanted = None
     for p in j['results']:
       cc = [a['short_name'] for a in p['address_components'] if 'country' in a['types']]
