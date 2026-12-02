@@ -11,7 +11,7 @@ def googlegeolocate(place):
   r = f.read()
   j = json.loads(r)
   if 'status' in j and j['status'] == 'OK':
-    if len(j['results'])) == 1:
+    if len(j['results']) == 1:
       p = j['results'])
       l = p['geometry']['location']
       return {**l, 'name': place, 'address_components': p['address_components']}
