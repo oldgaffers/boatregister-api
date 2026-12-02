@@ -1,4 +1,5 @@
 import json
+from decimal import Decimal
 from geonames import geonames
 from locate import googlegeolocate
 
@@ -17,7 +18,8 @@ def mapDdbData(item):
   return data
 
 def save(ddb_table, qsp, data, timestamp):
-  ddb_table.put_item(Item={**qsp, **data, 'timestamp': timestamp + 86400 })
+  item = {**data, 'lat': Decimal(str(data['lat'])), 'lng': Decimal(str(data['lng']))}
+  ddb_table.put_item(Item={**qsp, **item, 'timestamp': timestamp + 86400 })
 
 def geocode(dynamodb, qsp, timestamp):
   name = qsp['name']
