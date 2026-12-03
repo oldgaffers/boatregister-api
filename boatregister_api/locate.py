@@ -3,7 +3,7 @@ import json
 import urllib.request
 import urllib.parse
 
-api_key = os.environ['GOOGLE_GEOCODING_API_KEY']
+api_key = os.environ.get('GOOGLE_GEOCODING_API_KEY', '')
 
 def googlegeolocate(place):
   url = f'https://maps.googleapis.com/maps/api/geocode/json?key={api_key}&address={urllib.parse.quote(place)}'
