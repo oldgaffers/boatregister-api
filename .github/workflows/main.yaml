@@ -8,43 +8,11 @@ on:
   push:
     branches:
       - main
-env:
-    STACK: boatregister-api
 
 jobs:
-  deploy_stack:
-    name: deploy stack template
-    runs-on: ubuntu-latest
-    steps:
-      - name: checkout source code
-        uses: actions/checkout@v7.0.1
-      - name: cred
-        uses: aws-actions/configure-aws-credentials@v4
-        with:
-          aws-region: eu-west-1
-          role-to-assume: arn:aws:iam::651845762820:role/github-OIDC-Role-JdfwPtWdASUt
-      - name: check cf
-        id: cf
-        run: |
-          echo LUT=$(aws cloudformation describe-stacks --stack-name $STACK --query 'Stacks[0].LastUpdatedTime') >> $GITHUB_OUTPUT
-      - name: check template
-        id: cs
-        run: |
-          echo ${{ steps.cf.outputs.LUT }}
-          date -d${{ steps.cf.outputs.LUT }} +DEPLOYED=%s >> $GITHUB_OUTPUT
-          echo REPO=$(stat --printf %Y "${STACK}.yaml") >> $GITHUB_OUTPUT
-          echo REPO_ISO=$(date -d`stat --printf %y "${STACK}.yaml"` -I) >> $GITHUB_OUTPUT
-      - name: temp display
-        run: |
-          echo ${{steps.cs.outputs.REPO_ISO}} ${{steps.cs.outputs.LUT}}
-      - name: deploy stack
-        if: ${{fromJSON(steps.cs.outputs.REPO) > fromJSON(steps.cs.outputs.DEPLOYED)}}
-        run: |
-          aws cloudformation update-stack --capabilities CAPABILITY_IAM CAPABILITY_AUTO_EXPAND --stack-name $STACK --template-body "file://${STACK}.yaml"
   deploy_source:
     name: deploy lambda from source
     runs-on: ubuntu-24.04-arm
-    needs: deploy_stack
     steps:
       - name: checkout source code
         uses: actions/checkout@v7.0.1
