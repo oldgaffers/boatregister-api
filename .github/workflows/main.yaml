@@ -33,7 +33,7 @@ jobs:
           echo ${{ steps.cf.outputs.LUT }}
           date -d${{ steps.cf.outputs.LUT }} +DEPLOYED=%s >> $GITHUB_OUTPUT
           echo REPO=$(stat --printf %Y "${STACK}.yaml") >> $GITHUB_OUTPUT
-          echo REPO_ISO=$(date -d`stat --printf %Y "${STACK}.yaml"` -I) >> $GITHUB_OUTPUT
+          echo REPO_ISO=$(date -d`stat --printf %y "${STACK}.yaml"` -I) >> $GITHUB_OUTPUT
       - name: temp display
         run: |
           echo ${{steps.cs.outputs.REPO}} ${{steps.cs.outputs.DEPLOYED}}
