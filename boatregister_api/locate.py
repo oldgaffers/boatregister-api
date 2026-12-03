@@ -12,7 +12,7 @@ def googlegeolocate(place):
   j = json.loads(r)
   if 'status' in j and j['status'] == 'OK':
     if len(j['results']) == 1:
-      p = j['results']
+      p = j['results'][0]
       l = p['geometry']['location']
       return {**l, 'name': place, 'address_components': p['address_components']}
     wanted = None
@@ -23,6 +23,6 @@ def googlegeolocate(place):
         if country in ['GB', 'IE']:
           wanted = p
     if wanted is not None:
-      l = p['geometry']['location']
-      return {**l, 'name': place, 'address_components': p['address_components']}
+      l = wanted['geometry']['location']
+      return {**l, 'name': place, 'address_components': wanted['address_components']}
   return {'message': 'not found'}
