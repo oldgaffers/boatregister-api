@@ -31,6 +31,8 @@ jobs:
   deploy_source:
     name: deploy lambda from source
     runs-on: ubuntu-24.04-arm
+    env:
+      AWS_DEFAULT_REGION: eu-west-1
     needs: test
     steps:
       - name: checkout source code
