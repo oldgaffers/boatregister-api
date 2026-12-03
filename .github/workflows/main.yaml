@@ -36,7 +36,7 @@ jobs:
           echo REPO_ISO=$(date -d`stat --printf %y "${STACK}.yaml"` -I) >> $GITHUB_OUTPUT
       - name: temp display
         run: |
-          echo ${{steps.cs.outputs.REPO}} ${{steps.cs.outputs.DEPLOYED}}
+          echo ${{steps.cs.outputs.REPO_ISO}} ${{steps.cs.outputs.LUT}}
       - name: deploy stack
         if: ${{fromJSON(steps.cs.outputs.REPO) > fromJSON(steps.cs.outputs.DEPLOYED)}}
         run: |
