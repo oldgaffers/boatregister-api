@@ -29,7 +29,7 @@ jobs:
       - name: test
         run: |
           poetry install --with dev
-          poetry run python -m pytest
+          poetry run python -m pytest --cov=boatregister_api --cov-fail-under=30
   deploy_source:
     name: deploy lambda from source
     runs-on: ubuntu-24.04-arm
