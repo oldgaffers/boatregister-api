@@ -1,24 +1,36 @@
-[tool.poetry]
+[project]
 name = "boatregister-api"
 version = "0.1.0"
 description = ""
-repository = "https://github.com/oldgaffers/boatregister-api"
-authors = ["jcable <julian.cable@yahoo.com>"]
+authors = [{name = "jcable", email = "julian.cable@yahoo.com"}]
 readme = "README.md"
-packages = [{include = "boatregister_api"}]
+requires-python = ">=3.13,<4.0"
+dependencies = [
+    "simplejson>=3.19.2,<4.0.0",
+    "openai>=2.0.0,<3.0.0",
+    "requests>=2.32.5,<3.0.0",
+    "google-genai>=1.40.0,<2.0.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.13"
-simplejson = "^3.19.2"
-openai = "^2.0.0"
-requests = "^2.32.5"
-google-genai = "^1.40.0"
+[project.urls]
+Repository = "https://github.com/oldgaffers/boatregister-api"
 
-[tool.poetry.group.dev.dependencies]
-boto3 = "^1.26.118"
-pytest = "^7.3.1"
-pytest-cov = "^6.0.0"
+[dependency-groups]
+dev = [
+    "boto3>=1.26.118,<2.0.0",
+    "pytest>=7.3.1,<8.0.0",
+    "pytest-cov>=6.0.0,<7.0.0",
+]
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["boatregister_api"]
+
+[tool.pytest.ini_options]
+addopts = "--cov=boatregister_api"
+
+[tool.coverage.report]
+fail_under = 75

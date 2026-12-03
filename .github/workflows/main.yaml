@@ -22,14 +22,14 @@ jobs:
         uses: actions/setup-python@v4
         with:
           python-version: '3.13' 
-      - name: install poetry
-        uses: abatilo/actions-poetry@v2
+      - name: install uv
+        uses: astral-sh/setup-uv@v6
         with:
-          poetry-version: '2.3.2'
+          enable-cache: true
       - name: test
         run: |
-          poetry install --with dev
-          poetry run python -m pytest --cov=boatregister_api --cov-fail-under=30
+          uv sync --locked --all-groups
+          uv run --locked python -m pytest
   deploy_source:
     name: deploy lambda from source
     runs-on: ubuntu-24.04-arm
@@ -41,13 +41,13 @@ jobs:
         uses: actions/setup-python@v4
         with:
           python-version: '3.15' 
-      - name: install poetry
-        uses: abatilo/actions-poetry@v2
+      - name: install uv
+        uses: astral-sh/setup-uv@v6
         with:
-          poetry-version: '2.3.2'
+          enable-cache: true
       - name: package
         run: |
-          poetry run pip install -t dist .
+          uv pip install --python "$(which python)" --target dist .
           cd dist
           mv boatregister_api/*.py .
           zip -x 'boatregister_api*' '*.pyc' -r ../lambda.zip . 
