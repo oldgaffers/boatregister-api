@@ -13,7 +13,7 @@ Resources:
       InlineCode: >-
         def lambda_handler(event, context):
           print('Checking {} at {}...'.format(SITE, event['time']))      
-      Runtime: python3.13
+      Runtime: python3.15
       Architectures:
         - arm64
       EphemeralStorage:
