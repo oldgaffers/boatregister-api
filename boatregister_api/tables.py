@@ -116,6 +116,7 @@ def reverseMapMemberField(k):
         'membership': 'Member Number',
         'payment': 'Payment Method', 
         'smallboats': 'Trailer',
+        'id': 'ID',
     }
     if k in keymap:
         k = keymap[k]
