@@ -33,8 +33,6 @@ Resources:
           GOOGLE_GEOCODING_API_KEY: xxx
       Policies:
         - SSMParameterReadPolicy:
-            ParameterName: GITHUB_TOKEN
-        - SSMParameterReadPolicy:
             ParameterName: MAIL_*
         - SSMParameterReadPolicy:
             ParameterName: GOOGLE/GEO_API_KEY
@@ -54,6 +52,8 @@ Resources:
             TableName: geonames_cache 
         - DynamoDBReadPolicy:
             TableName: members 
+        - DynamoDBReadPolicy:
+            TableName: members_raw
         - SESCrudPolicy:
             IdentityName: '*'
         - Statement:
