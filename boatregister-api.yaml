@@ -51,8 +51,6 @@ Resources:
         - DynamoDBCrudPolicy:
             TableName: geonames_cache 
         - DynamoDBReadPolicy:
-            TableName: members 
-        - DynamoDBReadPolicy:
             TableName: members_raw
         - SESCrudPolicy:
             IdentityName: '*'
@@ -61,6 +59,10 @@ Resources:
               Action:
                 - dynamodb:ListTables
               Resource: '*'
+        - Statement:
+            - Effect: Allow
+              Action: cognito-identity:GetOpenIdTokenForDeveloperIdentity
+              Resource: !Sub "arn:aws:cognito-identity:${AWS::Region}:${AWS::AccountId}:identitypool/*"
       Events:
         Api1:
           Type: HttpApi
