@@ -56,89 +56,81 @@ def paramMap(val):
     except:
         return val
 
-def queryOrScan(ddb_table, attr, values, fields):
-    if len(values) == 1:
-        data = ddb_table.query(KeyConditionExpression=Key(attr).eq(values[0]), ProjectionExpression=', '.join(fields))
-        total = data['ScannedCount']
-        items = data['Items']
+def queryOrScan(ddb_table, attr_values, fields, index=None):
+    kw = {}
+    if len(fields) > 0:
+        kw['ProjectionExpression'] = ', '.join(fields)
+    if len(attr_values) == 1:
+        attr, values = list(attr_values.items())[0]
+        if len(values) == 1:
+            kw['KeyConditionExpression'] = Key(attr).eq(values[0])
+            if index:
+                kw['IndexName'] = index
+            data = ddb_table.query(**kw)
+            print('queryOrScan query', kw, data)
+            total = data['ScannedCount']
+            items = data['Items']
+            return items, total
+    if len(attr_values) == 1:
+        attr, values = list(attr_values.items())[0]
+        kw['FilterExpression'] = Attr(attr).is_in(values)
     else:
-        fe = Attr(attr).is_in(values)
-        data = ddb_table.scan(FilterExpression=fe, ProjectionExpression=', '.join(fields))
-        more = True
-        items = data['Items']
-        total = data['ScannedCount']
-        while more:
-            if 'LastEvaluatedKey' in data:
-                data = ddb_table.scan(FilterExpression=fe, ProjectionExpression=', '.join(fields), ExclusiveStartKey=data['LastEvaluatedKey'])
-                items.extend(data['Items'])
-                total += data['ScannedCount']
-            else:
-                more = False
+        kw['FilterExpression'] = Attr(list(attr_values.keys())[0]).eq(paramMap(list(attr_values.values())[0]))
+    data = ddb_table.scan(**kw)
+    items = data['Items']
+    total = data['ScannedCount']
+    while'LastEvaluatedKey' in data:
+        kw['ExclusiveStartKey'] = data['LastEvaluatedKey']
+        data = ddb_table.scan(**kw)
+        items.extend(data['Items'])
+        total += data['ScannedCount']
     return items, total
 
+def getMembers(p, fields):
+    ddb_table = dynamodb.Table('members_raw')
+    if 'member' not in p:
+        return {
+            'statusCode': 400,
+            'body': json.dumps("missing member parameter")
+        }
+    members = [int(n) for n in p['member'].split(',')]
+    items, total = queryOrScan(ddb_table, {'Member Number': members}, fields, index='membership')
+    return {
+        'statusCode': 200,
+        'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
+    }
+
 def gets(scope, table, qsp, timestamp):
-    total = 0
-    try:
-        if table == 'place':
-            return geocode(dynamodb, qsp, timestamp=None) 
-        if table == 'builder':
-            if 'builder' not in qsp:
-                return {
-                    'statusCode': 400,
-                    'body': json.dumps("missing builder parameter")
-                }
-            ddb_table = dynamodb.Table(f"{scope}_{table}")
-            return buildersummary(ddb_table, qsp['builder'], qsp.get('place'), timestamp)
-        if scope != 'public' and table == 'members':
-            ddb_table = dynamodb.Table('members')
-        else:
-            ddb_table = dynamodb.Table(f"{scope}_{table}")
+    # try:
+        fields = []
         if qsp is None:
             p = {}
-            fields = []
         else:
             p = qsp
-            f = p.pop('fields', '').strip()
-            if ','  in f:
-                fields = [x.strip() for x in f.split(',')]
-            elif f == '':
-                fields = []
-            else:
-                fields = [f]
-        if 'id' in p:
-            ids = [int(n) for n in p['id'].split(',')]
-            items, total = queryOrScan(ddb_table, 'id', ids, fields)
-        elif 'member' in p:
-            members = [int(n) for n in p['member'].split(',')]
-            items, total = queryOrScan(ddb_table, 'membership', members, fields)
-        else:
-            scan_kwargs = {}
-            if len(fields) > 0:
-                scan_kwargs['ProjectionExpression'] = ', '.join(fields)
-            if p != {}:
-                scan_kwargs['FilterExpression'] = Attr(list(p.keys())[0]).eq(paramMap(list(p.values())[0]))
-            data = ddb_table.scan(**scan_kwargs)
-            items = data['Items']
-            total = data['ScannedCount']
-            more = True
-            while more:
-                if 'LastEvaluatedKey' in data:
-                    scan_kwargs['ExclusiveStartKey'] = data['LastEvaluatedKey']
-                    data = ddb_table.scan(**scan_kwargs)
-                    items.extend(data['Items'])
-                    total += data['ScannedCount']
+            if 'fields' in p:
+                f = p.pop('fields').strip()
+                if ','  in f:
+                    fields = [x.strip() for x in f.split(',')]
                 else:
-                    more = False
+                    fields = [f]        
+        if table == 'place':
+            return geocode(dynamodb, qsp, timestamp=None) 
+        ddb_table = dynamodb.Table(f"{scope}_{table}")
+        if table == 'builder':
+            return buildersummary(ddb_table, qsp, timestamp)
+        if scope == 'member' and table == 'members':
+            return getMembers(p, fields)
+        items, total = queryOrScan(ddb_table, p, fields)
         return {
             'statusCode': 200,
             'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
         }
-    except Exception as e:
-        print(f"[ERROR] Could not get from {scope} {table}: {e}")
-        return {
-            'statusCode': 404,
-            'body': json.dumps("that doesn't seem to be here")
-        }
+    # except Exception as e:
+    #     print(f"[ERROR] Could not get from {scope} {table}: {e}")
+    #     return {
+    #         'statusCode': 404,
+    #         'body': json.dumps("that doesn't seem to be here")
+    #     }
 
 def puts(scope, table, body):
     if table in ['', 'contact', 'enquiry']:
@@ -174,7 +166,7 @@ def posts(scope, table, body):
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
-        items, total = queryOrScan(dynamodb.Table('members'), 'membership', [body['member']], ['id','firstname','email'])
+        items, total = queryOrScan(dynamodb.Table('members_raw'), {'Member Number': [body['member']]}, ['id','firstname','email'], index='membership')
         if total == 0:
             return {
                 'statusCode': 400,

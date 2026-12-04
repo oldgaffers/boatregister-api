@@ -258,9 +258,9 @@ def test_summary_wrappers_and_openai_response(monkeypatch, aws_clients):
     monkeypatch.setattr(
         summarise, "fetch_boatbuilder_history", MagicMock(return_value={"legacy": "history"})
     )
-    assert summarise.buildersummary(MagicMock(), "Builder", "Harbor", 0)["statusCode"] == 200
+    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"}, 0)["statusCode"] == 200
     monkeypatch.setattr(summarise, "fetch_boatbuilder_history", MagicMock(return_value=None))
-    assert summarise.buildersummary(MagicMock(), "Builder", "Harbor", 0)["statusCode"] == 404
+    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"}, 0)["statusCode"] == 404
 
     module = importlib.import_module("summarise_with_openai")
     completion = SimpleNamespace(
@@ -281,11 +281,20 @@ def test_tables_helpers_get_and_put(aws_resources):
     assert tables.paramMap("other") == "other"
 
     table = MagicMock()
-    table.scan.return_value = {"Items": [{"id": 1}], "ScannedCount": 1}
+
+    table.query.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1, "Count": 1}
+    table.scan.return_value = {"Items": [{"oga_no": 1}, {"oga_no": 2}], "ScannedCount": 2, "Count": 2}
     aws_resources["dynamodb"].Table.return_value = table
-    get_result = tables.gets("public", "boats", {}, 1)
+    aws_resources["dynamodb"].Table.return_value = table
+
+    get_result = tables.gets("public", "boats", {'oga_no': '1'}, 1)
     assert get_result["statusCode"] == 200
     assert json.loads(get_result["body"])["Count"] == 1
+
+    get_result = tables.gets("public", "boats", {'oga_no': '1,2'}, 1)
+    assert get_result["statusCode"] == 200
+    assert json.loads(get_result["body"])["Count"] == 2
+
     table.put_item.return_value = {"ResponseMetadata": {"HTTPStatusCode": 201}}
     assert tables.puts("public", "boats", {"name": "Boat"})["statusCode"] == 201
     assert tables.puts("public", "", {})["statusCode"] == 404
@@ -294,14 +303,14 @@ def test_tables_helpers_get_and_put(aws_resources):
 def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
     table = MagicMock()
-    table.query.return_value = {"Items": [{"id": 1}], "ScannedCount": 2}
-    assert tables.queryOrScan(table, "id", [1], ["id"]) == ([{"id": 1}], 2)
+    table.query.return_value = {"Items": [{"id": 1}], "ScannedCount": 2, "Count": 1}
+    assert tables.queryOrScan(table, {"id": [1]}, ["id"]) == ([{"id": 1}], 2)
 
     table.scan.side_effect = [
         {"Items": [{"id": 1}], "ScannedCount": 1, "LastEvaluatedKey": {"id": 1}},
-        {"Items": [{"id": 2}], "ScannedCount": 1},
+        {"Items": [{"id": 2}], "ScannedCount": 1, "Count": 1},
     ]
-    assert tables.queryOrScan(table, "id", [1, 2], ["id"]) == (
+    assert tables.queryOrScan(table, {"id": [1, 2]}, ["id"]) == (
         [{"id": 1}, {"id": 2}],
         2,
     )
