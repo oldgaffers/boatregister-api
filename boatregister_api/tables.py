@@ -58,8 +58,12 @@ def paramMap(val):
 
 def queryOrScan(ddb_table, attr_values, fields, index=None):
     kw = {}
+    postfilter = False
     if len(fields) > 0:
-        kw['ProjectionExpression'] = ', '.join(fields)
+        if ' ' in ''.join(fields):
+            postfilter = True
+        else:
+            kw['ProjectionExpression'] = ', '.join(fields)
     if len(attr_values) == 1:
         attr, values = list(attr_values.items())[0]
         if len(values) == 1:
@@ -70,6 +74,8 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             print('queryOrScan query', kw, data)
             total = data['ScannedCount']
             items = data['Items']
+            if postfilter:
+                items = [{k: v for k, v in item.items() if k in fields} for item in items]
             return items, total
     if len(attr_values) == 1:
         attr, values = list(attr_values.items())[0]
@@ -84,6 +90,8 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         data = ddb_table.scan(**kw)
         items.extend(data['Items'])
         total += data['ScannedCount']
+    if postfilter:
+        items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total
 
 def mapMemberField(k):
