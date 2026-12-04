@@ -86,6 +86,22 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         total += data['ScannedCount']
     return items, total
 
+def mapMemberField(k, v):
+    keymap = {
+        'Interest Areas': 'interests', 
+        'Member Number': 'membership',
+        'Payment Method': 'payment', 
+        'Trailer': 'smallboats',
+    }
+    if k in keymap:
+        k = keymap[k]
+    else:
+        k = k.lower().replace(' ', '_')
+    return k, v
+
+def mapMemberFields(item):
+    return {mapMemberField(k, v): v for k, v in item.items()}
+
 def getMembers(p, fields):
     ddb_table = dynamodb.Table('members_raw')
     if 'member' not in p:
@@ -95,6 +111,10 @@ def getMembers(p, fields):
         }
     members = [int(n) for n in p['member'].split(',')]
     items, total = queryOrScan(ddb_table, {'Member Number': members}, fields, index='membership')
+
+    # Apply field mapping to each item
+    items = [mapMemberFields(item) for item in items]
+
     return {
         'statusCode': 200,
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
