@@ -86,7 +86,7 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         total += data['ScannedCount']
     return items, total
 
-def mapMemberField(k, v):
+def mapMemberField(k):
     keymap = {
         'Interest Areas': 'interests', 
         'Member Number': 'membership',
@@ -97,10 +97,26 @@ def mapMemberField(k, v):
         k = keymap[k]
     else:
         k = k.lower().replace(' ', '_')
-    return k, v
+    return k
 
 def mapMemberFields(item):
-    return {mapMemberField(k, v): v for k, v in item.items()}
+    return {mapMemberField(k): v for k, v in item.items()}
+
+def reverseMapMemberField(k):
+    keymap = {
+        'interests': 'Interest Areas', 
+        'membership': 'Member Number',
+        'payment': 'Payment Method', 
+        'smallboats': 'Trailer',
+    }
+    if k in keymap:
+        k = keymap[k]
+    else:
+        k = k.title().replace('_', ' ')
+    return k
+
+def reverseMapMemberFieldNames(fields):
+    return [reverseMapMemberField(k) for k in fields]
 
 def getMembers(p, fields):
     ddb_table = dynamodb.Table('members_raw')
@@ -110,7 +126,7 @@ def getMembers(p, fields):
             'body': json.dumps("missing member parameter")
         }
     members = [int(n) for n in p['member'].split(',')]
-    items, total = queryOrScan(ddb_table, {'Member Number': members}, fields, index='membership')
+    items, total = queryOrScan(ddb_table, {'Member Number': members}, reverseMapMemberFieldNames(fields), index='membership')
 
     # Apply field mapping to each item
     items = [mapMemberFields(item) for item in items]
