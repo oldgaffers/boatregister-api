@@ -101,7 +101,7 @@ def getMembers(p, fields):
     }
 
 def gets(scope, table, qsp, timestamp):
-    # try:
+    try:
         fields = []
         if qsp is None:
             p = {}
@@ -125,12 +125,12 @@ def gets(scope, table, qsp, timestamp):
             'statusCode': 200,
             'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
         }
-    # except Exception as e:
-    #     print(f"[ERROR] Could not get from {scope} {table}: {e}")
-    #     return {
-    #         'statusCode': 404,
-    #         'body': json.dumps("that doesn't seem to be here")
-    #     }
+    except Exception as e:
+        print(f"[ERROR] Could not get from {scope} {table}: {e}")
+        return {
+            'statusCode': 404,
+            'body': json.dumps("that doesn't seem to be here")
+        }
 
 def puts(scope, table, body):
     if table in ['', 'contact', 'enquiry']:
