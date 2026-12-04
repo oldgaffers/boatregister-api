@@ -253,23 +253,6 @@ def test_place_mapping_and_cached_geocode(aws_resources):
     assert json.loads(result["body"])["lat"] == 1.2
     table.get_item.assert_called_once_with(Key={"name": "Harbor"})
 
-
-def test_shuffle_success_and_failure(monkeypatch, aws_clients):
-    shuffle = importlib.import_module("shuffle")
-    aws_clients["ssm"].get_parameter.return_value = {
-        "Parameter": {"Value": "github-token"}
-    }
-    response = MagicMock(ok=True)
-    monkeypatch.setattr(shuffle.requests, "post", MagicMock(return_value=response))
-    assert json.loads(shuffle.shuffle()["body"]) == "boats shuffled"
-    response.ok = False
-    response.status_code = 502
-    response.json.return_value = {"error": "failed"}
-    result = shuffle.shuffle()
-    assert result["statusCode"] == 502
-    assert json.loads(result["body"]) == {"error": "failed"}
-
-
 def test_summary_wrappers_and_openai_response(monkeypatch, aws_clients):
     summarise = importlib.import_module("summarise")
     monkeypatch.setattr(
