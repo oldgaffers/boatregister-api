@@ -64,6 +64,8 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             postfilter = True
         else:
             kw['ProjectionExpression'] = ', '.join(fields)
+    if len(attr_values) == 0:
+      return [], 0
     if len(attr_values) == 1:
         attr, values = list(attr_values.items())[0]
         if len(values) == 1:
@@ -100,6 +102,7 @@ def mapMemberField(k):
         'Member Number': 'membership',
         'Payment Method': 'payment', 
         'Trailer': 'smallboats',
+        'GDPR': 'GDPR',
     }
     if k in keymap:
         k = keymap[k]
@@ -116,6 +119,7 @@ def reverseMapMemberField(k):
         'membership': 'Member Number',
         'payment': 'Payment Method', 
         'smallboats': 'Trailer',
+        'GDPR': 'GDPR',
         'id': 'ID',
     }
     if k in keymap:
