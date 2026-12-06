@@ -50,7 +50,7 @@ Resources:
             TableName: member_*
         - DynamoDBCrudPolicy:
             TableName: geonames_cache 
-        - DynamoDBReadPolicy:
+        - DynamoDBCrudPolicy:
             TableName: members_raw
         - SESCrudPolicy:
             IdentityName: '*'
