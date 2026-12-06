@@ -1,5 +1,4 @@
 from decimal import Decimal
-from boatregister_api import credentials
 from updates import update_tables
 from places import geocode
 from emails import compose_contact, compose_profile, compose_enquiry
