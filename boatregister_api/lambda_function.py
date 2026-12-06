@@ -1,7 +1,6 @@
-import os
 import simplejson as json
 from tables import gets, puts, posts
-import credentials
+from credentials import getCredentials
 
 def lambda_handler(event, context):
     # print(json.dumps(event))
@@ -16,6 +15,7 @@ def lambda_handler(event, context):
         claims = {'https://oga.org.uk/roles': '[]'}
     roles = claims['https://oga.org.uk/roles'][1:-1].split(' ')
     roles.append('public')
+    id = claims.get('oga.org.uk/id', None)
     pp = event.get('pathParameters', {})
     scope = pp.get('scope', 'public')
     table = pp.get('table', '')    
@@ -31,13 +31,12 @@ def lambda_handler(event, context):
     qsp = event.get('queryStringParameters', {})
     if method == 'GET':
         if rq['http']['path'].endswith('upload_credentials'):
-            bucket = os.environ.get('UPLOAD_BUCKET', None)
-            pool = os.environ.get('ID_POOL', None)
-            return credentials.guest(pool, bucket)
+            return getCredentials('public', id)
         elif rq['http']['path'].endswith('/credentials'):
-            pool = os.environ.get('ID_POOL', None)
-            return credentials.member(pool, f"gold:{claims['oga.org.uk/id']}")
-        return gets(scope, table, qsp, rq['timeEpoch'])
+            return getCredentials('member', id)
+        elif table == 'credentials':
+            return getCredentials(scope, id)
+        return gets(scope, table, qsp)
     elif method == 'PUT':
         return puts(scope, table, json.loads(event['body']))
     elif method == 'POST':

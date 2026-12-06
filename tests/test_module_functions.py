@@ -63,7 +63,9 @@ def test_builder_search_engines_map_responses(monkeypatch, aws_clients):
     assert response.raise_for_status.call_count == 2
 
 
-def test_credentials_guest_and_member(aws_clients):
+def test_credentials_guest_and_member(aws_clients, monkeypatch):
+    monkeypatch.setenv("UPLOAD_BUCKET", "bucket")
+    monkeypatch.setenv("ID_POOL", "pool")
     credentials = importlib.import_module("credentials")
     cognito = aws_clients.setdefault("cognito-identity", MagicMock())
     cognito.get_id.return_value = {"IdentityId": "guest-id"}
@@ -72,8 +74,8 @@ def test_credentials_guest_and_member(aws_clients):
         "Token": "token",
     }
 
-    guest = json.loads(credentials.guest("pool", "bucket")["body"])
-    member = json.loads(credentials.member("pool", "user")["body"])
+    guest = json.loads(credentials.guest()["body"])
+    member = json.loads(credentials.member("user")["body"])
 
     assert guest["identityId"] == "guest-id"
     assert guest["identityPoolId"] == "eu-west-1:pool"
@@ -81,6 +83,14 @@ def test_credentials_guest_and_member(aws_clients):
     cognito.get_open_id_token_for_developer_identity.assert_called_once_with(
         IdentityPoolId="eu-west-1:pool", Logins={"oga.org.uk": "user"}
     )
+
+    assert json.loads(credentials.getCredentials("public", "42")["body"])[
+        "identityId"
+    ] == "guest-id"
+    assert json.loads(credentials.getCredentials("member", "42")["body"])[
+        "identityId"
+    ] == "member-id"
+    assert credentials.getCredentials("unknown", "42")["statusCode"] == 404
 
 
 def test_email_composers_cover_defaults_and_body_fields():

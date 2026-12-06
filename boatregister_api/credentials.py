@@ -1,7 +1,10 @@
 import json
+import os
 import boto3
 
-def guest(pool, bucket):
+def guest():
+        bucket = os.environ.get('UPLOAD_BUCKET', None)
+        pool = os.environ.get('ID_POOL', None)
         idpool = f'eu-west-1:{pool}'
         cognito = boto3.client('cognito-identity')
         response = cognito.get_id(IdentityPoolId=idpool)
@@ -17,7 +20,8 @@ def guest(pool, bucket):
             })
         }
 
-def member(pool, user):
+def member(user):
+        pool = os.environ.get('ID_POOL', None)
         idpool = f'eu-west-1:{pool}'
         cognito = boto3.client('cognito-identity')
         response = cognito.get_open_id_token_for_developer_identity(
@@ -35,3 +39,13 @@ def member(pool, user):
                  'token': response['Token']
             })
         }
+
+def getCredentials(scope, id):
+    if scope == 'public':
+        return guest()
+    if scope == 'member':
+        return member(f"gold:{id}")
+    return {
+        'statusCode': 404,
+        'body': json.dumps("that doesn't seem to be here")
+    }
