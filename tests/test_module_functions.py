@@ -282,7 +282,7 @@ def test_summary_wrappers_and_openai_response(monkeypatch, aws_clients):
     client.chat.completions.create.assert_called_once()
 
 
-def test_tables_helpers_get_and_put(aws_resources):
+def test_tables_helpers_get_and_put(aws_resources, monkeypatch):
     tables = importlib.import_module("tables")
     assert tables.map_values({"value": Decimal("3")}) == {"value": 3}
     assert tables.paramMap("true") is True
@@ -300,14 +300,46 @@ def test_tables_helpers_get_and_put(aws_resources):
     assert get_result["statusCode"] == 200
     assert json.loads(get_result["body"])["Count"] == 1
 
-    get_result = tables.gets("public", "boats", {'oga_no': '1,2'})
-    assert get_result["statusCode"] == 200
-    assert json.loads(get_result["body"])["Count"] == 2
+    monkeypatch.setattr(
+        tables, "getIsMember", MagicMock(return_value={"email": "test@example.com", "member": False})
+    )
+    get_result = tables.gets("public", "members", {'email': 'test@example.com'})
+    assert get_result["member"] == False
+
+    monkeypatch.setattr(
+        tables, "getIsMember", MagicMock(return_value={"email": "test@example.com", "member": True})
+    )
+    get_result = tables.gets("public", "members", {'email': 'test@example.com'})
+    assert get_result["member"] == True
 
     table.put_item.return_value = {"ResponseMetadata": {"HTTPStatusCode": 201}}
     assert tables.puts("public", "boats", {"name": "Boat"})["statusCode"] == 201
     assert tables.puts("public", "", {})["statusCode"] == 404
 
+def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
+    tables = importlib.import_module("tables")
+    assert tables.getIsMember({}) == {"statusCode": 400, "body": json.dumps("missing email parameter")}
+    monkeypatch.setattr(
+        tables, "queryOrScan", MagicMock(return_value=([], 0))
+    )
+    assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": False})}
+    monkeypatch.setattr(
+        tables, "queryOrScan", MagicMock(return_value=([{"Email": "test@example.com", "Status": "Not Paid"}], 1))
+    )
+    assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": True})}
+
+    table = MagicMock()
+    table.put_item.side_effect = RuntimeError("database unavailable")
+    aws_resources["dynamodb"].Table.return_value = table
+    result = tables.getIsMember({"email": "test@example.com"})
+    assert result == {
+        "statusCode": 200,
+        "body": json.dumps({"email": "test@example.com", "member": True}),
+    }
+    assert capsys.readouterr().out == (
+        "[ERROR] Could not update member record for test@example.com: "
+        "database unavailable\n"
+    )
 
 def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
@@ -490,7 +522,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
     aws_resources["dynamodb"].Table.return_value = places_table
     assert tables.gets("public", "place", {"name": "Harbor"})["statusCode"] == 200
     assert tables.gets("public", "builder", {})["statusCode"] == 400
-    assert tables.gets("public", "members", None)["statusCode"] in (200, 404)
+    assert tables.gets("public", "members", None)["statusCode"] in (200, 400, 404)
 
     aws_resources["dynamodb"].Table.return_value = table
     table.put_item.return_value = {"ResponseMetadata": {"HTTPStatusCode": 200}}

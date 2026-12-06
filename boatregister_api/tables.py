@@ -149,6 +149,33 @@ def getMembers(p, fields):
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
     }
 
+def getIsMember(p):
+    ddb_table = dynamodb.Table('members_raw')
+    if 'email' not in p:
+        return {
+            'statusCode': 400,
+            'body': json.dumps("missing email parameter")
+        }
+    items, total = queryOrScan(ddb_table, {}, [])
+    records = [item for item in items if item['Email'] == p['email']]
+    if len(records) == 0:
+        return {
+            'statusCode': 200,
+            'body': json.dumps({"email": p['email'], "member": False})
+        }
+    record = records[0]
+    isMember = record['Status'] not in ['Deceased', 'Left OGA']
+    if isMember:
+        try:
+            record['Has Login'] = True # trigger auth0 update
+            ddb_table.put_item(Item=record)
+        except Exception as e:
+            print(f"[ERROR] Could not update member record for {record['Email']}: {e}")
+    return {
+        'statusCode': 200,
+        'body': json.dumps({"email": record['Email'], "member": isMember})
+    }
+
 def gets(scope, table, qsp):
     try:
         fields = []
@@ -169,6 +196,8 @@ def gets(scope, table, qsp):
             return buildersummary(ddb_table, qsp)
         if scope == 'member' and table == 'members':
             return getMembers(p, fields)
+        if scope == 'public' and table == 'members':
+            return getIsMember(p)
         items, total = queryOrScan(ddb_table, p, fields)
         return {
             'statusCode': 200,
