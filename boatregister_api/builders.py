@@ -58,14 +58,14 @@ def fetch_boatbuilder_history(table, builder_name: str, place: str, engine: str 
     return _generate_and_store_history(table, builder_name, place, engine)
 
 
-def refresh_boatbuilder_history(builder_name: str, engine: str = "serpapi") -> dict:
+def refresh_boatbuilder_history(table, builder_name: str, place: str, engine: str = "serpapi") -> dict:
     """
     Force refresh the history of a boatbuilder:
     - Always re-query web + OpenAI
     - Overwrites the cached entry in DynamoDB
     """
     print(f"[REFRESH] Overwriting cache for {builder_name}")
-    return _generate_and_store_history(builder_name, engine)
+    return _generate_and_store_history(table, builder_name, place, engine)
 
 
 def delete_boatbuilder_history(table, builder_name: str) -> bool:

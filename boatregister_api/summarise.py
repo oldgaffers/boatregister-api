@@ -1,7 +1,7 @@
 import simplejson as json
 from builders import fetch_boatbuilder_history
 
-def buildersummary(builders, qsp, timestamp):
+def buildersummary(builders, qsp):
     if 'builder' not in qsp:
         return {
             'statusCode': 400,

@@ -149,7 +149,7 @@ def getMembers(p, fields):
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
     }
 
-def gets(scope, table, qsp, timestamp):
+def gets(scope, table, qsp):
     try:
         fields = []
         if qsp is None:
@@ -163,10 +163,10 @@ def gets(scope, table, qsp, timestamp):
                 else:
                     fields = [f]        
         if table == 'place':
-            return geocode(dynamodb, qsp, timestamp=None) 
+            return geocode(dynamodb, qsp) 
         ddb_table = dynamodb.Table(f"{scope}_{table}")
         if table == 'builder':
-            return buildersummary(ddb_table, qsp, timestamp)
+            return buildersummary(ddb_table, qsp)
         if scope == 'member' and table == 'members':
             return getMembers(p, fields)
         items, total = queryOrScan(ddb_table, p, fields)

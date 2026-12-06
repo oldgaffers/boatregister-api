@@ -2,6 +2,7 @@ import json
 from decimal import Decimal
 from geonames import geonames
 from locate import googlegeolocate
+from time import time
 
 def mapDdbData(item):
   data = { **item }
@@ -17,11 +18,11 @@ def mapDdbData(item):
     data['timestamp'] = int(data['timestamp'])
   return data
 
-def save(ddb_table, qsp, data, timestamp):
+def save(ddb_table, qsp, data):
   item = {**data, 'lat': Decimal(str(data['lat'])), 'lng': Decimal(str(data['lng']))}
-  ddb_table.put_item(Item={**qsp, **item, 'timestamp': timestamp + 86400 })
+  ddb_table.put_item(Item={**qsp, **item, 'timestamp': time() + 86400 })
 
-def geocode(dynamodb, qsp, timestamp):
+def geocode(dynamodb, qsp):
   name = qsp['name']
   ddb_table = dynamodb.Table('geonames_cache')
   r = ddb_table.get_item(Key={ 'name': name })
@@ -29,7 +30,7 @@ def geocode(dynamodb, qsp, timestamp):
     item = r['Item']
     if 'message' in item:
       data = googlegeolocate(name)
-      save(ddb_table, qsp, data, timestamp)
+      save(ddb_table, qsp, data)
     data = mapDdbData(item)
     return {
       'headers': { 'content-type': 'application/json' },
@@ -41,7 +42,7 @@ def geocode(dynamodb, qsp, timestamp):
   if 'message' in data:
     data = googlegeolocate(name)
   # print('GO', data)
-  save(ddb_table, qsp, data, timestamp)
+  save(ddb_table, qsp, data)
   return {
       'headers': { 'content-type': 'application/json' },
       'statusCode': 200,

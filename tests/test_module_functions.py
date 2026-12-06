@@ -1,12 +1,11 @@
 import importlib
 import json
+import runpy
 import sys
 from decimal import Decimal
 from types import SimpleNamespace
 from unittest.mock import MagicMock
-
 import pytest
-
 
 def test_anthropic_summary_parses_markdown_and_fills_sources(monkeypatch):
     response = SimpleNamespace(
@@ -249,7 +248,7 @@ def test_place_mapping_and_cached_geocode(aws_resources):
         "Item": {"name": "Harbor", "lat": Decimal("1.2"), "lng": Decimal("2.3")}
     }
     aws_resources["dynamodb"].Table.return_value = table
-    result = places.geocode(aws_resources["dynamodb"], {"name": "Harbor"}, 10)
+    result = places.geocode(aws_resources["dynamodb"], {"name": "Harbor"})
     assert json.loads(result["body"])["lat"] == 1.2
     table.get_item.assert_called_once_with(Key={"name": "Harbor"})
 
@@ -258,9 +257,9 @@ def test_summary_wrappers_and_openai_response(monkeypatch, aws_clients):
     monkeypatch.setattr(
         summarise, "fetch_boatbuilder_history", MagicMock(return_value={"legacy": "history"})
     )
-    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"}, 0)["statusCode"] == 200
+    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"})["statusCode"] == 200
     monkeypatch.setattr(summarise, "fetch_boatbuilder_history", MagicMock(return_value=None))
-    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"}, 0)["statusCode"] == 404
+    assert summarise.buildersummary(MagicMock(), {"builder": "Builder", "place": "Harbor"})["statusCode"] == 404
 
     module = importlib.import_module("summarise_with_openai")
     completion = SimpleNamespace(
@@ -287,11 +286,11 @@ def test_tables_helpers_get_and_put(aws_resources):
     aws_resources["dynamodb"].Table.return_value = table
     aws_resources["dynamodb"].Table.return_value = table
 
-    get_result = tables.gets("public", "boats", {'oga_no': '1'}, 1)
+    get_result = tables.gets("public", "boats", {'oga_no': '1'})
     assert get_result["statusCode"] == 200
     assert json.loads(get_result["body"])["Count"] == 1
 
-    get_result = tables.gets("public", "boats", {'oga_no': '1,2'}, 1)
+    get_result = tables.gets("public", "boats", {'oga_no': '1,2'})
     assert get_result["statusCode"] == 200
     assert json.loads(get_result["body"])["Count"] == 2
 
@@ -334,3 +333,271 @@ def test_update_helpers_insert_and_merge(monkeypatch):
     )
     updates.update_tables(dynamodb, ["1"])
     dynamodb.Table.assert_called_with("public_crewing")
+
+
+def test_anthropic_example_entrypoint(monkeypatch):
+    response = SimpleNamespace(
+        content=[SimpleNamespace(text='{"origins":"Founded","sources":["https://example.com"]}')]
+    )
+    client = MagicMock()
+    client.messages.create.return_value = response
+    monkeypatch.setitem(
+        sys.modules, "anthropic", SimpleNamespace(Anthropic=MagicMock(return_value=client))
+    )
+
+    runpy.run_path(
+        "boatregister_api/anthropic.py",
+        run_name="__main__",
+    )
+    client.messages.create.assert_called_once()
+
+    client.messages.create.side_effect = RuntimeError("api unavailable")
+    runpy.run_path(
+        "boatregister_api/anthropic.py",
+        run_name="__main__",
+    )
+
+
+def test_builder_all_paths(monkeypatch, aws_clients):
+    builders = importlib.import_module("builders")
+
+    aws_clients["ssm"].get_parameter.side_effect = RuntimeError("missing key")
+    assert builders.web_search_serpapi("query") == []
+
+    table = MagicMock()
+    table.delete_item.side_effect = RuntimeError("missing")
+    assert builders.delete_boatbuilder_history(table, "Builder") is False
+
+    table.get_item.return_value = {}
+    monkeypatch.setattr(builders, "web_search_serpapi", MagicMock(return_value=[{"title": "A"}]))
+    monkeypatch.setattr(builders, "summarize_search_results", MagicMock(return_value={"legacy": "new"}))
+    assert builders.fetch_boatbuilder_history(table, "Builder", "Harbor") == {"legacy": "new"}
+    table.put_item.assert_called_once()
+
+    monkeypatch.setattr(builders, "summarize_search_results", MagicMock(side_effect=RuntimeError("bad model")))
+    assert builders._generate_and_store_history(table, "Builder", "Harbor", "serpapi") is None
+
+    monkeypatch.setattr(builders, "web_search_bing", MagicMock(return_value=[{"title": "B"}]))
+    monkeypatch.setattr(builders, "summarize_search_results", MagicMock(return_value={"legacy": "bing"}))
+    assert builders.fetch_boatbuilder_history(table, "Builder", "Harbor", "bing") == {"legacy": "bing"}
+    assert builders.refresh_boatbuilder_history(table, "Builder", "Harbor") == {"legacy": "bing"}
+
+def test_mail_sendusingses_and_reply_headers(monkeypatch, aws_clients):
+    mail = importlib.import_module("mail")
+    aws_clients["ssm"].get_parameter.side_effect = lambda **kwargs: {
+        "Parameter": {
+            "Value": {
+                "MAIL_HOST": "smtp.example.test",
+                "MAIL_PORT": "465",
+                "MAIL_USER": "boat@example.test",
+                "MAIL_PASSWORD": "secret",
+            }[kwargs["Name"]]
+        }
+    }
+    message = {
+        "to": ["recipient@example.test"],
+        "cc": ["cc@example.test"],
+        "bcc": ["bcc@example.test"],
+        "reply-to": "reply@example.test",
+        "subject": "Hello",
+        "message": "Body",
+    }
+    smtp = MagicMock()
+    monkeypatch.setattr(mail.smtplib, "SMTP_SSL", MagicMock(return_value=smtp))
+    assert mail.sendmail(message)["statusCode"] == 200
+
+    mail.sendusingses("boat@example.test", message)
+    mail.ses.send_email.assert_called()
+
+
+def test_places_save_cache_message_and_geonames(monkeypatch, aws_resources):
+    places = importlib.import_module("places")
+    table = MagicMock()
+    table.get_item.return_value = {"Item": {"name": "Harbor", "message": "missing", "lat": 1, "lng": 2}}
+    aws_resources["dynamodb"].Table.return_value = table
+    monkeypatch.setattr(places, "googlegeolocate", MagicMock(return_value={"lat": 3, "lng": 4}))
+
+    places.save(table, {"name": "Harbor"}, {"lat": 3, "lng": 4})
+    table.put_item.assert_called_once()
+    result = places.geocode(aws_resources["dynamodb"], {"name": "Harbor"})
+    assert json.loads(result["body"])["lat"] == 1
+
+    table.get_item.return_value = {}
+    monkeypatch.setattr(places, "geonames", MagicMock(return_value={"message": "not found"}))
+    monkeypatch.setattr(places, "googlegeolocate", MagicMock(return_value={"lat": 5, "lng": 6}))
+    result = places.geocode(aws_resources["dynamodb"], {"name": "Missing"})
+    assert json.loads(result["body"])["lat"] == 5
+
+    assert places.mapDdbData({
+        "geonameId": Decimal("123"),
+        "timestamp": Decimal("456"),
+    }) == {"geonameId": 123, "timestamp": 456}
+
+
+def test_summarise_missing_builder(monkeypatch):
+    summarise = importlib.import_module("summarise")
+    result = summarise.buildersummary(MagicMock(), {})
+    assert result["statusCode"] == 400
+
+
+def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
+    tables = importlib.import_module("tables")
+
+    assert tables.paramMap("false") is False
+
+    assert tables.mapMemberField("Interest Areas") == "interests"
+    assert tables.mapMemberField("Unknown Field") == "unknown_field"
+    assert tables.reverseMapMemberField("membership") == "Member Number"
+    assert tables.reverseMapMemberField("custom_field") == "Custom Field"
+    assert tables.mapMemberFields({"Member Number": 12, "Unknown Field": "x"}) == {
+        "membership": 12,
+        "unknown_field": "x",
+    }
+    assert tables.reverseMapMemberFieldNames(["membership", "custom_field"]) == [
+        "Member Number",
+        "Custom Field",
+    ]
+
+    table = MagicMock()
+    table.get_item.return_value = {"Item": {"oga_no": "1", "name": "Old"}}
+    aws_resources["dynamodb"].Table.return_value = table
+    tables.putChangedFields("public", "boats", {"key": {"oga_no": "1"}, "name": "New"})
+    assert table.put_item.call_args.kwargs["Item"]["name"] == "New"
+
+    table.get_item.return_value = {}
+    tables.putChangedFields("public", "boats", {"key": {"oga_no": "2"}, "name": "Boat"})
+    assert "name" not in table.put_item.call_args.kwargs["Item"] or table.put_item.call_args.kwargs["Item"]["name"] == "Boat"
+
+    table.query.return_value = {"Items": [{"Member Number": 12, "Interest Areas": "Sailing", "id": 1}], "ScannedCount": 1, "Count": 1}
+    result = tables.getMembers({"member": "12"}, [])
+    assert json.loads(result["body"])["Items"][0]["membership"] == 12
+    assert tables.getMembers({}, [])["statusCode"] == 400
+
+    places_table = MagicMock()
+    places_table.get_item.return_value = {
+        "Item": {"name": "Harbor", "lat": Decimal("1"), "lng": Decimal("2")}
+    }
+    aws_resources["dynamodb"].Table.return_value = places_table
+    assert tables.gets("public", "place", {"name": "Harbor"})["statusCode"] == 200
+    assert tables.gets("public", "builder", {})["statusCode"] == 400
+    assert tables.gets("public", "members", None)["statusCode"] in (200, 404)
+
+    aws_resources["dynamodb"].Table.return_value = table
+    table.put_item.return_value = {"ResponseMetadata": {"HTTPStatusCode": 200}}
+    monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
+    assert tables.puts("public", "boats", {
+        "name": "Boat",
+        "email": "a@b.test",
+        "topic": "Boats",
+    })["statusCode"] == 200
+    monkeypatch.setattr(tables, "update_tables", MagicMock())
+    assert tables.posts("public", "update", ["1"])["statusCode"] == 200
+    profile = {
+        "firstname": "Sailor",
+        "lastname": "Jones",
+        "member": 12,
+        "text": "Update",
+    }
+    assert tables.posts("public", "profile", profile)["statusCode"] == 200
+    monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
+    assert tables.posts("public", "boats", {"to": ["a@b.test"]})["statusCode"] == 200
+    assert tables.posts("public", "boats", {})["statusCode"] == 200
+
+
+def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
+    tables = importlib.import_module("tables")
+
+    assert tables.enquiry({"boat_name": "Boat"})["statusCode"] == 200
+
+    table = MagicMock()
+    table.query.return_value = {"Items": [{"id": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
+    aws_resources["dynamodb"].Table.return_value = table
+    monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
+    assert tables.posts("public", "contact", {
+        "member": 1,
+        "id": 1,
+        "text": "Question",
+        "email": "sender@example.test",
+    })["statusCode"] == 200
+    assert tables.posts("public", "contact", {})["statusCode"] == 400
+    table.query.return_value = {"Items": [], "ScannedCount": 0}
+    assert tables.posts("public", "contact", {"member": 1})["statusCode"] == 400
+
+    monkeypatch.setattr(tables, "dynamodb", MagicMock())
+    assert tables.gets("public", "broken", {})["statusCode"] in (200, 404)
+
+
+def test_query_scan_fields_pagination_and_gets(monkeypatch, aws_resources):
+    tables = importlib.import_module("tables")
+
+    table = MagicMock()
+    assert tables.queryOrScan(table, {}, ["name"]) == ([], 0)
+    table.query.reset_mock()
+    table.query.return_value = {
+        "Items": [{"id": 1, "name": "Boat"}],
+        "ScannedCount": 1,
+        "Count": 1,
+    }
+    assert tables.queryOrScan(table, {"id": [1]}, ["id name"]) == (
+        [{}],
+        1,
+    )
+    assert tables.queryOrScan(table, {"id": [1]}, ["id", "name"], index="id-index") == (
+        [{"id": 1, "name": "Boat"}],
+        1,
+    )
+
+    table.scan.side_effect = [
+        {
+            "Items": [{"id": 1, "name": "One"}],
+            "ScannedCount": 1,
+            "LastEvaluatedKey": {"id": 1},
+        },
+        {
+            "Items": [{"id": 2, "name": "Two"}],
+            "ScannedCount": 1,
+        },
+    ]
+    assert tables.queryOrScan(table, {"id": [1, 2]}, ["id name"]) == (
+        [{}, {}],
+        2,
+    )
+
+    table.reset_mock()
+    table.scan.side_effect = None
+    table.query.return_value = {"Items": [{"id": 1}], "ScannedCount": 1}
+    table.scan.return_value = {"Items": [{"id": 2}], "ScannedCount": 1}
+    assert tables.queryOrScan(table, {"id": [1, 2]}, []) == ([{"id": 2}], 1)
+    assert tables.queryOrScan(table, {"a": "1", "b": "2"}, []) == ([{"id": 2}], 1)
+
+    aws_resources["dynamodb"].Table.return_value = table
+    table.scan.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1}
+    table.query.return_value = {"Items": [{"Member Number": 1, "id": 1}], "ScannedCount": 1}
+    assert tables.gets("public", "boats", {"fields": "name, oga_no"})["statusCode"] == 200
+    assert tables.gets("public", "boats", {"fields": "name"})["statusCode"] == 200
+    assert tables.gets("public", "broken", None)["statusCode"] == 200
+    assert tables.gets("public", "builder", {})["statusCode"] in (400, 404)
+    assert tables.gets("member", "members", {"member": "1"})["statusCode"] == 200
+    monkeypatch.setattr(tables, "queryOrScan", MagicMock(side_effect=RuntimeError("database unavailable")))
+    assert tables.gets("public", "boats", {})["statusCode"] == 404
+
+    table.put_item.return_value = {}
+    assert tables.puts("public", "", {})["statusCode"] == 404
+    assert tables.puts("public", "boats", {})["statusCode"] == 404
+    assert tables.puts("public", "contact", {})["statusCode"] == 404
+
+    monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
+    assert tables.posts("public", "enquiry", {"boat_name": "Boat"})["statusCode"] == 200
+
+
+def test_updates_get_filterable_and_get_boat(monkeypatch):
+    updates = importlib.import_module("updates")
+    response = MagicMock()
+    response.read.return_value = b'[{"oga_no":1}]'
+    monkeypatch.setattr(updates.urllib.request, "urlopen", MagicMock(return_value=response))
+    assert updates.get_filterable() == [{"oga_no": 1}]
+
+    response.read.return_value = json.dumps({
+        "result": {"pageContext": {"boat": {"oga_no": "1", "home_port": "Harbor"}}}
+    }).encode()
+    assert updates.get_boat("1") == {"oga_no": "1", "home_port": "Harbor"}

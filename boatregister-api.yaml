@@ -84,12 +84,6 @@ Resources:
             Path: /public/{table+}
             Auth:
               Authorizer: NONE
-        shuffle:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Method: POST
-            Path: /shuffle
         uc:
           Type: HttpApi
           Properties:
