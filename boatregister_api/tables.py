@@ -204,7 +204,7 @@ def gets(scope, table, qsp):
             'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
         }
     except Exception as e:
-        print(f"[ERROR] Could not get from {scope} {table}: {e}")
+        print(f"[ERROR] Could not get from {scope} {table}: {e} with query {qsp}")
         return {
             'statusCode': 404,
             'body': json.dumps("that doesn't seem to be here")
