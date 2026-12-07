@@ -16,6 +16,7 @@ def lambda_handler(event, context):
     roles = claims['https://oga.org.uk/roles'][1:-1].split(' ')
     roles.append('public')
     id = claims.get('oga.org.uk/id', None)
+    print(claims.keys())
     pp = event.get('pathParameters', {})
     scope = pp.get('scope', 'public')
     table = pp.get('table', '')    
