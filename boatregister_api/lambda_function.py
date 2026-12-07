@@ -3,7 +3,7 @@ from tables import gets, puts, posts
 from credentials import getCredentials
 
 def lambda_handler(event, context):
-    # print(json.dumps(event))
+    print(json.dumps(event))
     rq = event['requestContext']
     if 'authorizer' in rq:
         auth = rq['authorizer']
