@@ -73,7 +73,6 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             if index:
                 kw['IndexName'] = index
             data = ddb_table.query(**kw)
-            print('queryOrScan query', kw, data)
             total = data['ScannedCount']
             items = data['Items']
             if postfilter:
