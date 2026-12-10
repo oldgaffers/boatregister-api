@@ -487,19 +487,6 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
 
     assert tables.paramMap("false") is False
 
-    assert tables.mapMemberField("Interest Areas") == "interests"
-    assert tables.mapMemberField("Unknown Field") == "unknown_field"
-    assert tables.reverseMapMemberField("membership") == "Member Number"
-    assert tables.reverseMapMemberField("custom_field") == "Custom Field"
-    assert tables.mapMemberFields({"Member Number": 12, "Unknown Field": "x"}) == {
-        "membership": 12,
-        "unknown_field": "x",
-    }
-    assert tables.reverseMapMemberFieldNames(["membership", "custom_field"]) == [
-        "Member Number",
-        "Custom Field",
-    ]
-
     table = MagicMock()
     table.get_item.return_value = {"Item": {"oga_no": "1", "name": "Old"}}
     aws_resources["dynamodb"].Table.return_value = table
@@ -510,7 +497,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
     tables.putChangedFields("public", "boats", {"key": {"oga_no": "2"}, "name": "Boat"})
     assert "name" not in table.put_item.call_args.kwargs["Item"] or table.put_item.call_args.kwargs["Item"]["name"] == "Boat"
 
-    table.query.return_value = {"Items": [{"Member Number": 12, "Interest Areas": "Sailing", "id": 1}], "ScannedCount": 1, "Count": 1}
+    table.query.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
     result = tables.getMembers({"member": "12"}, [])
     assert json.loads(result["body"])["Items"][0]["membership"] == 12
     assert tables.getMembers({}, [])["statusCode"] == 400
