@@ -601,7 +601,7 @@ def test_query_scan_fields_pagination_and_gets(monkeypatch, aws_resources):
 
     aws_resources["dynamodb"].Table.return_value = table
     table.scan.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1}
-    table.query.return_value = {"Items": [{"Member Number": 1, "id": 1}], "ScannedCount": 1}
+    table.query.return_value = {"Items": [{"membership": 1, "ID": 1}], "ScannedCount": 1}
     assert tables.gets("public", "boats", {"fields": "name, oga_no"})["statusCode"] == 200
     assert tables.gets("public", "boats", {"fields": "name"})["statusCode"] == 200
     assert tables.gets("public", "broken", None)["statusCode"] == 200
