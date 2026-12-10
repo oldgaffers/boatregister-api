@@ -7,7 +7,7 @@ from summarise import buildersummary
 import boto3
 import simplejson as json
 from boto3.dynamodb.conditions import Key, Attr
-#!!
+
 dynamodb = boto3.resource('dynamodb')
 
 def enquiry(body):
@@ -95,6 +95,12 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total
 
+def mapf(item):
+    item['id'] = int(item['ID'])
+    del item['ID']
+    item['membership'] = int(item['membership'])
+    return item
+
 def getMembers(p, fields):
     ddb_table = dynamodb.Table('member_members')
     if 'member' not in p:
@@ -102,9 +108,13 @@ def getMembers(p, fields):
             'statusCode': 400,
             'body': json.dumps("missing member parameter")
         }
+    if 'id' in fields:
+        fields = [f for f in fields if f != 'id']
+        fields.append('ID')
     members = [int(n) for n in p['member'].split(',')]
     items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='member-id-index')
-
+    items = [mapf(item) for item in items]
+    print('m', items)
     return {
         'statusCode': 200,
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
