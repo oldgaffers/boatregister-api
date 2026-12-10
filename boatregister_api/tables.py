@@ -215,7 +215,7 @@ def posts(scope, table, body):
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
-        items, total = queryOrScan(dynamodb.Table('members_raw'), {'Member Number': [body['member']]}, ['id','firstname','email'], index='membership')
+        items, total = queryOrScan(dynamodb.Table('member_members'), {'membership': [body['member']]}, ['ID','firstname','email'], index='membership')
         if total == 0:
             return {
                 'statusCode': 400,
