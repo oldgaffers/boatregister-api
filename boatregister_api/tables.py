@@ -222,7 +222,10 @@ def posts(scope, table, body):
                 'body': json.dumps("bad input")
             }
         id = body.get('id', None)
-        member = [item for item in items if item['id'] == id]
+        member = [item for item in items if item['ID'] == id]
+        ct = member[0]
+        ct['id'] = ct['ID']
+        del ct['ID']
         return sendmail(compose_contact(body, member[0]))
     if table == 'enquiry':
         return enquiry(body)
