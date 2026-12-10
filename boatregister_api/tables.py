@@ -134,7 +134,7 @@ def getIsMember(p):
             print(f"[ERROR] Could not update member record for {record['email']}: {e}")
     return {
         'statusCode': 200,
-        'body': json.dumps({"email": record['Email'], "member": isMember})
+        'body': json.dumps({"email": record['email'], "member": isMember})
     }
 
 def gets(scope, table, qsp):
