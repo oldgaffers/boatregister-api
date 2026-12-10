@@ -539,7 +539,7 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
     assert tables.enquiry({"boat_name": "Boat"})["statusCode"] == 200
 
     table = MagicMock()
-    table.query.return_value = {"Items": [{"id": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
+    table.query.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
     aws_resources["dynamodb"].Table.return_value = table
     monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
     assert tables.posts("public", "contact", {
