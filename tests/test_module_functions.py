@@ -324,7 +324,7 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
     )
     assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": False})}
     monkeypatch.setattr(
-        tables, "queryOrScan", MagicMock(return_value=([{"Email": "test@example.com", "Status": "Not Paid"}], 1))
+        tables, "queryOrScan", MagicMock(return_value=([{"email": "test@example.com", "status": "Not Paid"}], 1))
     )
     assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": True})}
 
@@ -344,15 +344,15 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
 def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
     table = MagicMock()
-    table.query.return_value = {"Items": [{"id": 1}], "ScannedCount": 2, "Count": 1}
-    assert tables.queryOrScan(table, {"id": [1]}, ["id"]) == ([{"id": 1}], 2)
+    table.query.return_value = {"Items": [{"ID": 1}], "ScannedCount": 2, "Count": 1}
+    assert tables.queryOrScan(table, {"ID": [1]}, ["ID"]) == ([{"ID": 1}], 2)
 
     table.scan.side_effect = [
-        {"Items": [{"id": 1}], "ScannedCount": 1, "LastEvaluatedKey": {"id": 1}},
-        {"Items": [{"id": 2}], "ScannedCount": 1, "Count": 1},
+        {"Items": [{"ID": 1}], "ScannedCount": 1, "LastEvaluatedKey": {"ID": 1}},
+        {"Items": [{"ID": 2}], "ScannedCount": 1, "Count": 1},
     ]
-    assert tables.queryOrScan(table, {"id": [1, 2]}, ["id"]) == (
-        [{"id": 1}, {"id": 2}],
+    assert tables.queryOrScan(table, {"ID": [1, 2]}, ["id"]) == (
+        [{"ID": 1}, {"ID": 2}],
         2,
     )
     assert tables.posts("public", "", {})["statusCode"] == 200
