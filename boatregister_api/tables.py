@@ -103,7 +103,7 @@ def getMembers(p, fields):
             'body': json.dumps("missing member parameter")
         }
     members = [int(n) for n in p['member'].split(',')]
-    items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='membership-id-index')
+    items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='member-id-index')
 
     return {
         'statusCode': 200,
