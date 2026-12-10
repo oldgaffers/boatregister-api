@@ -95,53 +95,15 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total
 
-def mapMemberField(k):
-    keymap = {
-        'Interest Areas': 'interests', 
-        'Member Number': 'membership',
-        'Payment Method': 'payment', 
-        'Trailer': 'smallboats',
-        'GDPR': 'GDPR',
-    }
-    if k in keymap:
-        k = keymap[k]
-    else:
-        k = k.lower().replace(' ', '_')
-    return k
-
-def mapMemberFields(item):
-    return {mapMemberField(k): v for k, v in item.items()}
-
-def reverseMapMemberField(k):
-    keymap = {
-        'interests': 'Interest Areas', 
-        'membership': 'Member Number',
-        'payment': 'Payment Method', 
-        'smallboats': 'Trailer',
-        'GDPR': 'GDPR',
-        'id': 'ID',
-    }
-    if k in keymap:
-        k = keymap[k]
-    else:
-        k = k.title().replace('_', ' ')
-    return k
-
-def reverseMapMemberFieldNames(fields):
-    return [reverseMapMemberField(k) for k in fields]
-
 def getMembers(p, fields):
-    ddb_table = dynamodb.Table('members_raw')
+    ddb_table = dynamodb.Table('member_members')
     if 'member' not in p:
         return {
             'statusCode': 400,
             'body': json.dumps("missing member parameter")
         }
     members = [int(n) for n in p['member'].split(',')]
-    items, total = queryOrScan(ddb_table, {'Member Number': members}, reverseMapMemberFieldNames(fields), index='membership')
-
-    # Apply field mapping to each item
-    items = [mapMemberFields(item) for item in items]
+    items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='membership-id-index')
 
     return {
         'statusCode': 200,
@@ -156,20 +118,20 @@ def getIsMember(p):
             'body': json.dumps("missing email parameter")
         }
     items, total = queryOrScan(ddb_table, {}, [])
-    records = [item for item in items if item['Email'] == p['email']]
+    records = [item for item in items if item['email'] == p['email']]
     if len(records) == 0:
         return {
             'statusCode': 200,
             'body': json.dumps({"email": p['email'], "member": False})
         }
     record = records[0]
-    isMember = record['Status'] not in ['Deceased', 'Left OGA']
+    isMember = record['status'] not in ['Deceased', 'Left OGA']
     if isMember:
         try:
             record['Has Login'] = True # trigger auth0 update
             ddb_table.put_item(Item=record)
         except Exception as e:
-            print(f"[ERROR] Could not update member record for {record['Email']}: {e}")
+            print(f"[ERROR] Could not update member record for {record['email']}: {e}")
     return {
         'statusCode': 200,
         'body': json.dumps({"email": record['Email'], "member": isMember})
