@@ -149,7 +149,7 @@ def getMembers(p, fields):
     }
 
 def getIsMember(p):
-    ddb_table = dynamodb.Table('members_raw')
+    ddb_table = dynamodb.Table('member_members')
     if 'email' not in p:
         return {
             'statusCode': 400,
