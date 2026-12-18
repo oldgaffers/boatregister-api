@@ -73,7 +73,6 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             if index:
                 kw['IndexName'] = index
             data = ddb_table.query(**kw)
-            print('queryOrScan query', kw, data)
             total = data['ScannedCount']
             items = data['Items']
             if postfilter:
@@ -96,84 +95,56 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total
 
-def mapMemberField(k):
-    keymap = {
-        'Interest Areas': 'interests', 
-        'Member Number': 'membership',
-        'Payment Method': 'payment', 
-        'Trailer': 'smallboats',
-        'GDPR': 'GDPR',
-    }
-    if k in keymap:
-        k = keymap[k]
-    else:
-        k = k.lower().replace(' ', '_')
-    return k
-
-def mapMemberFields(item):
-    return {mapMemberField(k): v for k, v in item.items()}
-
-def reverseMapMemberField(k):
-    keymap = {
-        'interests': 'Interest Areas', 
-        'membership': 'Member Number',
-        'payment': 'Payment Method', 
-        'smallboats': 'Trailer',
-        'GDPR': 'GDPR',
-        'id': 'ID',
-    }
-    if k in keymap:
-        k = keymap[k]
-    else:
-        k = k.title().replace('_', ' ')
-    return k
-
-def reverseMapMemberFieldNames(fields):
-    return [reverseMapMemberField(k) for k in fields]
+def mapf(item):
+    item['id'] = int(item['ID'])
+    del item['ID']
+    item['membership'] = int(item['membership'])
+    return item
 
 def getMembers(p, fields):
-    ddb_table = dynamodb.Table('members_raw')
+    ddb_table = dynamodb.Table('member_members')
     if 'member' not in p:
         return {
             'statusCode': 400,
             'body': json.dumps("missing member parameter")
         }
+    if 'id' in fields:
+        fields = [f for f in fields if f != 'id']
+        fields.append('ID')
     members = [int(n) for n in p['member'].split(',')]
-    items, total = queryOrScan(ddb_table, {'Member Number': members}, reverseMapMemberFieldNames(fields), index='membership')
-
-    # Apply field mapping to each item
-    items = [mapMemberFields(item) for item in items]
-
+    items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='member-id-index')
+    items = [mapf(item) for item in items]
+    print('m', items)
     return {
         'statusCode': 200,
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
     }
 
 def getIsMember(p):
-    ddb_table = dynamodb.Table('members_raw')
+    ddb_table = dynamodb.Table('member_members')
     if 'email' not in p:
         return {
             'statusCode': 400,
             'body': json.dumps("missing email parameter")
         }
     items, total = queryOrScan(ddb_table, {}, [])
-    records = [item for item in items if item['Email'] == p['email']]
+    records = [item for item in items if item['email'] == p['email']]
     if len(records) == 0:
         return {
             'statusCode': 200,
             'body': json.dumps({"email": p['email'], "member": False})
         }
     record = records[0]
-    isMember = record['Status'] not in ['Deceased', 'Left OGA']
+    isMember = record['status'] not in ['Deceased', 'Left OGA']
     if isMember:
         try:
             record['Has Login'] = True # trigger auth0 update
             ddb_table.put_item(Item=record)
         except Exception as e:
-            print(f"[ERROR] Could not update member record for {record['Email']}: {e}")
+            print(f"[ERROR] Could not update member record for {record['email']}: {e}")
     return {
         'statusCode': 200,
-        'body': json.dumps({"email": record['Email'], "member": isMember})
+        'body': json.dumps({"email": record['email'], "member": isMember})
     }
 
 def gets(scope, table, qsp):
@@ -244,14 +215,17 @@ def posts(scope, table, body):
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
-        items, total = queryOrScan(dynamodb.Table('members_raw'), {'Member Number': [body['member']]}, ['id','firstname','email'], index='membership')
+        items, total = queryOrScan(dynamodb.Table('member_members'), {'membership': [body['member']]}, ['ID','firstname','email'], index='membership')
         if total == 0:
             return {
                 'statusCode': 400,
                 'body': json.dumps("bad input")
             }
         id = body.get('id', None)
-        member = [item for item in items if item['id'] == id]
+        member = [item for item in items if item['ID'] == id]
+        ct = member[0]
+        ct['id'] = ct['ID']
+        del ct['ID']
         return sendmail(compose_contact(body, member[0]))
     if table == 'enquiry':
         return enquiry(body)

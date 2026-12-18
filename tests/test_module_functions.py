@@ -324,7 +324,7 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
     )
     assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": False})}
     monkeypatch.setattr(
-        tables, "queryOrScan", MagicMock(return_value=([{"Email": "test@example.com", "Status": "Not Paid"}], 1))
+        tables, "queryOrScan", MagicMock(return_value=([{"email": "test@example.com", "status": "Not Paid"}], 1))
     )
     assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": True})}
 
@@ -344,15 +344,15 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
 def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
     table = MagicMock()
-    table.query.return_value = {"Items": [{"id": 1}], "ScannedCount": 2, "Count": 1}
-    assert tables.queryOrScan(table, {"id": [1]}, ["id"]) == ([{"id": 1}], 2)
+    table.query.return_value = {"Items": [{"ID": 1}], "ScannedCount": 2, "Count": 1}
+    assert tables.queryOrScan(table, {"ID": [1]}, ["ID"]) == ([{"ID": 1}], 2)
 
     table.scan.side_effect = [
-        {"Items": [{"id": 1}], "ScannedCount": 1, "LastEvaluatedKey": {"id": 1}},
-        {"Items": [{"id": 2}], "ScannedCount": 1, "Count": 1},
+        {"Items": [{"ID": 1}], "ScannedCount": 1, "LastEvaluatedKey": {"ID": 1}},
+        {"Items": [{"ID": 2}], "ScannedCount": 1, "Count": 1},
     ]
-    assert tables.queryOrScan(table, {"id": [1, 2]}, ["id"]) == (
-        [{"id": 1}, {"id": 2}],
+    assert tables.queryOrScan(table, {"ID": [1, 2]}, ["id"]) == (
+        [{"ID": 1}, {"ID": 2}],
         2,
     )
     assert tables.posts("public", "", {})["statusCode"] == 200
@@ -487,19 +487,6 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
 
     assert tables.paramMap("false") is False
 
-    assert tables.mapMemberField("Interest Areas") == "interests"
-    assert tables.mapMemberField("Unknown Field") == "unknown_field"
-    assert tables.reverseMapMemberField("membership") == "Member Number"
-    assert tables.reverseMapMemberField("custom_field") == "Custom Field"
-    assert tables.mapMemberFields({"Member Number": 12, "Unknown Field": "x"}) == {
-        "membership": 12,
-        "unknown_field": "x",
-    }
-    assert tables.reverseMapMemberFieldNames(["membership", "custom_field"]) == [
-        "Member Number",
-        "Custom Field",
-    ]
-
     table = MagicMock()
     table.get_item.return_value = {"Item": {"oga_no": "1", "name": "Old"}}
     aws_resources["dynamodb"].Table.return_value = table
@@ -510,7 +497,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
     tables.putChangedFields("public", "boats", {"key": {"oga_no": "2"}, "name": "Boat"})
     assert "name" not in table.put_item.call_args.kwargs["Item"] or table.put_item.call_args.kwargs["Item"]["name"] == "Boat"
 
-    table.query.return_value = {"Items": [{"Member Number": 12, "Interest Areas": "Sailing", "id": 1}], "ScannedCount": 1, "Count": 1}
+    table.query.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
     result = tables.getMembers({"member": "12"}, [])
     assert json.loads(result["body"])["Items"][0]["membership"] == 12
     assert tables.getMembers({}, [])["statusCode"] == 400
@@ -552,7 +539,7 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
     assert tables.enquiry({"boat_name": "Boat"})["statusCode"] == 200
 
     table = MagicMock()
-    table.query.return_value = {"Items": [{"id": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
+    table.query.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
     aws_resources["dynamodb"].Table.return_value = table
     monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
     assert tables.posts("public", "contact", {
@@ -614,7 +601,7 @@ def test_query_scan_fields_pagination_and_gets(monkeypatch, aws_resources):
 
     aws_resources["dynamodb"].Table.return_value = table
     table.scan.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1}
-    table.query.return_value = {"Items": [{"Member Number": 1, "id": 1}], "ScannedCount": 1}
+    table.query.return_value = {"Items": [{"membership": 1, "ID": 1}], "ScannedCount": 1}
     assert tables.gets("public", "boats", {"fields": "name, oga_no"})["statusCode"] == 200
     assert tables.gets("public", "boats", {"fields": "name"})["statusCode"] == 200
     assert tables.gets("public", "broken", None)["statusCode"] == 200

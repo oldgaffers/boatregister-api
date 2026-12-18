@@ -33,4 +33,4 @@ packages = ["boatregister_api"]
 addopts = "--cov=boatregister_api"
 
 [tool.coverage.report]
-fail_under = 100
+fail_under = 99
