@@ -30,11 +30,7 @@ def lambda_handler(event, context):
     method = event.get('httpMethod', rq['http']['method'])
     qsp = event.get('queryStringParameters', {})
     if method == 'GET':
-        if rq['http']['path'].endswith('upload_credentials'):
-            return getCredentials('public', id)
-        elif rq['http']['path'].endswith('/credentials'):
-            return getCredentials('member', id)
-        elif table == 'credentials':
+        if table == 'credentials':
             return getCredentials(scope, id)
         return gets(scope, table, qsp)
     elif method == 'PUT':

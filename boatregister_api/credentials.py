@@ -28,20 +28,20 @@ def member(user):
             IdentityPoolId=idpool,
             Logins={'oga.org.uk': user}
         )
-        identityId = response['IdentityId']
         return {
             'statusCode': 200,
             'headers': { 'content-type': 'application/json'},
             'body': json.dumps({
                  'region': 'eu-west-1',
-                 'identityId': identityId,
+                 'identityId': response['IdentityId'],
                  'identityPoolId': idpool,
-                 'token': response['Token']
+                 'token': response['Token'],
             })
         }
 
 def getCredentials(scope, id):
-    if scope == 'public':
+    # print('getCredentials', scope, id)
+    if scope == 'public' or id is None:
         return guest()
     if scope == 'member':
         return member(f"gold:{id}")

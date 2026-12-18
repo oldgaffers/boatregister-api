@@ -84,14 +84,6 @@ Resources:
             Path: /public/{table+}
             Auth:
               Authorizer: NONE
-        uc:
-          Type: HttpApi
-          Properties:
-            ApiId: !Ref HttpApi
-            Method: GET
-            Path: /upload_credentials
-            Auth:
-              Authorizer: NONE
   HttpApi:
     Type: AWS::Serverless::HttpApi
     Properties:
