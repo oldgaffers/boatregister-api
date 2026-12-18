@@ -16,7 +16,6 @@ def lambda_handler(event, context):
     roles = claims['https://oga.org.uk/roles'][1:-1].split(' ')
     roles.append('public')
     id = claims.get('oga.org.uk/id', None)
-    print('claims', claims)
     pp = event.get('pathParameters', {})
     scope = pp.get('scope', 'public')
     table = pp.get('table', '')    
@@ -30,6 +29,7 @@ def lambda_handler(event, context):
         } 
     method = event.get('httpMethod', rq['http']['method'])
     qsp = event.get('queryStringParameters', {})
+    print(f'!!! {method}, {scope}, {table}, {id},')
     if method == 'GET':
         if table == 'credentials':
             return getCredentials(scope, id)

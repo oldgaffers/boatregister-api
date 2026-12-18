@@ -47,34 +47,18 @@ def test_lambda_all_handler_routes(monkeypatch):
     monkeypatch.setattr(module, "posts", MagicMock(return_value={"statusCode": 200, "body": "post"}))
 
     monkeypatch.setattr(module, "getCredentials", MagicMock(return_value={"statusCode": 200, "body": "guest"}))
-    context = {"http": {"method": "GET", "path": "/upload_credentials"}}
-    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[public]", "oga.org.uk/id": "42"}}}, **context}}
+    context = {"http": {"method": "GET", "path": "/public/credentials"}}
+    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[public]"}}}, **context}, "pathParameters": {"table": "credentials"}}
     assert module.lambda_handler(event, None)["body"] == "guest"
 
     monkeypatch.setattr(module, "getCredentials", MagicMock(return_value={"statusCode": 200, "body": "member"}))
-    context["http"]["path"] = "/credentials"
-    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[member]", "oga.org.uk/id": "42"}}}, **context}}
+    context["http"]["path"] = "/public/credentials"
+    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[member]", "oga.org.uk/id": "42"}}}, **context}, "pathParameters": {"table": "credentials"}}
     assert module.lambda_handler(event, None)["body"] == "member"
 
     monkeypatch.setattr(module, "getCredentials", MagicMock(return_value={"statusCode": 200, "body": "member"}))
     context["http"]["path"] = "/member/credentials"
-    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[member]", "oga.org.uk/id": "42"}}}, **context}}
-    assert module.lambda_handler(event, None)["body"] == "member"
-
-    event = {
-        "requestContext": {
-            "http": {"method": "GET", "path": "/credentials"},
-            "authorizer": {
-                "jwt": {
-                    "claims": {
-                        "https://oga.org.uk/roles": "[member]",
-                        "oga.org.uk/id": "42",
-                    }
-                }
-            },
-        },
-        "pathParameters": {"scope": "member", "table": "credentials"},
-    }
+    event = {"requestContext": {"authorizer": {"jwt": {"claims": {"https://oga.org.uk/roles": "[member]", "oga.org.uk/id": "42"}}}, **context}, "pathParameters": {"table": "credentials"}}
     assert module.lambda_handler(event, None)["body"] == "member"
 
     event = {"requestContext": {"http": {"method": "GET", "path": "/boats"}, "timeEpoch": 1}, "httpMethod": "PUT", "body": '{"name":"Boat"}'}
