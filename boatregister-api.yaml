@@ -115,3 +115,10 @@ Resources:
                 - https://oga.org.uk/boatregister
             IdentitySource: "$request.header.Authorization"
         DefaultAuthorizer: OAuth2Authorizer
+Outputs:
+  ApiId:
+    Value: !Ref HttpApi
+    Export: { Name: shared-api-id }
+  ApiRootResourceId:
+    Value: !GetAtt HttpApi.RootResourceId
+    Export: { Name: shared-api-root-resource-id }
