@@ -51,6 +51,8 @@ def paramMap(val):
         return True
     if val == 'false':
         return False
+    if val.startswith('['):
+        return json.loads(val)
     try:
         return int(val)
     except:
@@ -59,30 +61,43 @@ def paramMap(val):
 def queryOrScan(ddb_table, attr_values, fields, index=None):
     kw = {}
     postfilter = False
+    if index:
+        lsi = [i for i in ddb_table.local_secondary_indexes if i['IndexName'] == index]
+        if len(lsi) == 0:
+            raise Exception('bad index')
+        kw['IndexName'] = index
+        ks = lsi[0]['KeySchema']
+    else:
+        ks = ddb_table.key_schema
+    keys = [i['AttributeName'] for i in ks]
     if len(fields) > 0:
         if ' ' in ''.join(fields):
             postfilter = True
         else:
             kw['ProjectionExpression'] = ', '.join(fields)
+    if len(attr_values) == 1:
+        attr, values = list(attr_values.items())[0]
+        if attr in keys:
+            if type(values) != list:
+                values = [values]
+            if len(values) == 1:
+                kw['KeyConditionExpression'] = Key(attr).eq(values[0])
+    if 'KeyConditionExpression' in kw:
+        data = ddb_table.query(**kw)
+        total = data['ScannedCount']
+        items = data['Items']
+        if postfilter:
+            items = [{k: v for k, v in item.items() if k in fields} for item in items]
+        return items, total
     if len(attr_values) == 0:
-      return [], 0
-    if len(attr_values) == 1:
+        pass
+    elif len(attr_values) == 1:
         attr, values = list(attr_values.items())[0]
-        if len(values) == 1:
-            kw['KeyConditionExpression'] = Key(attr).eq(values[0])
-            if index:
-                kw['IndexName'] = index
-            data = ddb_table.query(**kw)
-            total = data['ScannedCount']
-            items = data['Items']
-            if postfilter:
-                items = [{k: v for k, v in item.items() if k in fields} for item in items]
-            return items, total
-    if len(attr_values) == 1:
-        attr, values = list(attr_values.items())[0]
+        if type(values) != list:
+            values = [values]
         kw['FilterExpression'] = Attr(attr).is_in(values)
     else:
-        kw['FilterExpression'] = Attr(list(attr_values.keys())[0]).eq(paramMap(list(attr_values.values())[0]))
+        kw['FilterExpression'] = Attr(list(attr_values.keys())[0]).eq(list(attr_values.values())[0])
     data = ddb_table.scan(**kw)
     items = data['Items']
     total = data['ScannedCount']
@@ -111,10 +126,11 @@ def getMembers(p, fields):
     if 'id' in fields:
         fields = [f for f in fields if f != 'id']
         fields.append('ID')
-    members = [int(n) for n in p['member'].split(',')]
+    members = p['member']
+    if type(members) != 'list':
+        members = [members]
     items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='member-id-index')
     items = [mapf(item) for item in items]
-    print('m', items)
     return {
         'statusCode': 200,
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
@@ -153,13 +169,16 @@ def gets(scope, table, qsp):
         if qsp is None:
             p = {}
         else:
-            p = qsp
-            if 'fields' in p:
-                f = p.pop('fields').strip()
-                if ','  in f:
-                    fields = [x.strip() for x in f.split(',')]
+            p = {}
+            for k, v in qsp.items():
+                if k == 'fields':
+                    f = v.strip()
+                    if ','  in f:
+                        fields = [x.strip() for x in f.split(',')]
+                    else:
+                        fields = [f]
                 else:
-                    fields = [f]        
+                    p[k] = paramMap(v)        
         if table == 'place':
             return geocode(dynamodb, qsp) 
         ddb_table = dynamodb.Table(f"{scope}_{table}")
@@ -222,11 +241,21 @@ def posts(scope, table, body):
                 'body': json.dumps("bad input")
             }
         id = body.get('id', None)
-        member = [item for item in items if item['ID'] == id]
-        ct = member[0]
-        ct['id'] = ct['ID']
-        del ct['ID']
-        return sendmail(compose_contact(body, member[0]))
+        if id is None:
+            return {
+                'statusCode': 400,
+                'body': json.dumps("no member id provided")
+            }
+        member = [item for item in items if item.get('ID') == id]
+        if len(member) == 1:
+            ct = member[0]
+            ct['id'] = ct['ID']
+            del ct['ID']
+            return sendmail(compose_contact(body, ct))
+        return {
+            'statusCode': 404,
+            'body': json.dumps("no such member")
+        }
     if table == 'enquiry':
         return enquiry(body)
     if table == 'profile':
