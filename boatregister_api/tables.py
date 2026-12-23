@@ -119,7 +119,6 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
                 filter[k] = v
             else:
                 filter[k] = [v]
-            filter[k] = v
     if len(filter) > 0:
         r = []
         for item in items:
@@ -133,7 +132,6 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             if wanted:
                 r.append(item)
         items = r
-        print(items)
     if postfilter:
         items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total
