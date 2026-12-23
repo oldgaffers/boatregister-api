@@ -70,36 +70,27 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
     else:
         ks = ddb_table.key_schema
     pk = [i['AttributeName'] for i in ks if i['KeyType'] == 'HASH'][0]
+    pkv = attr_values.get(pk, [])
+    if type(pkv) != list:
+        pkv = [pkv]
     sk = None
+    skv = []
     skl = [i['AttributeName'] for i in ks if i['KeyType'] == 'RANGE']
     if len(skl) == 1:
         sk = skl[0]
+        skv = attr_values.get(sk, [])
+        if type(skv) != list:
+            skv = [skv]        
     if len(fields) > 0:
         if ' ' in ''.join(fields):
             postfilter = True
         else:
             kw['ProjectionExpression'] = ', '.join(fields)
-    skv = None
-    if sk is not None and sk in attr_values:
-        val = attr_values[sk]
-        if type(val) == list:
-            if len(val) == 1:
-                skv = val[0]
-        else:
-            skv = val
-    pkv = None
-    if pk in attr_values:
-        val = attr_values[pk]
-        if type(val) == list:
-            if len(val) == 1:
-                pkv = val[0]
-        else:
-            pkv = val
-    if pkv is not None:
-        if skv is None:
-            kw['KeyConditionExpression'] = Key(pk).eq(pkv)
-        else:
-            kw['KeyConditionExpression'] = Key(pk).eq(pkv) & Key(sk).eq(skv)
+    if len(pkv) == 1:
+        if len(skv) == 0:
+            kw['KeyConditionExpression'] = Key(pk).eq(pkv[0])
+        elif len(skv) == 1:
+            kw['KeyConditionExpression'] = Key(pk).eq(pkv[0]) & Key(sk).eq(skv[0])
     if 'KeyConditionExpression' in kw:
         data = ddb_table.query(**kw)
         total = data['ScannedCount']
@@ -107,15 +98,12 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         if postfilter:
             items = [{k: v for k, v in item.items() if k in fields} for item in items]
         return items, total
-    if len(attr_values) == 0:
-        pass
-    elif len(attr_values) == 1:
-        attr, values = list(attr_values.items())[0]
-        if type(values) != list:
-            values = [values]
-        kw['FilterExpression'] = Attr(attr).is_in(values)
-    else:
-        kw['FilterExpression'] = Attr(list(attr_values.keys())[0]).eq(list(attr_values.values())[0])
+    if len(pkv) > 0 and len(skv) == 0:
+        kw['FilterExpression'] = Attr(pk).is_in(pkv)
+    if len(pkv) == 0 and len(skv) > 0:
+        kw['FilterExpression'] = Attr(sk).is_in(skv)
+    if len(pkv) > 0 and len(skv) > 0:
+        kw['FilterExpression'] = Attr(pk).is_in(pkv) & Attr(sk).is_in(skv)
     data = ddb_table.scan(**kw)
     items = data['Items']
     total = data['ScannedCount']
@@ -124,6 +112,28 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         data = ddb_table.scan(**kw)
         items.extend(data['Items'])
         total += data['ScannedCount']
+    filter = {}
+    for k,v in attr_values.items():
+        if k not in [pk,sk]:
+            if type(v) == list:
+                filter[k] = v
+            else:
+                filter[k] = [v]
+            filter[k] = v
+    if len(filter) > 0:
+        r = []
+        for item in items:
+            wanted = True
+            for k,v in filter.items():
+                try:
+                    if item.get(k) not in v:
+                        wanted = False
+                except:
+                    print('!!', item, k, v)
+            if wanted:
+                r.append(item)
+        items = r
+        print(items)
     if postfilter:
         items = [{k: v for k, v in item.items() if k in fields} for item in items]
     return items, total

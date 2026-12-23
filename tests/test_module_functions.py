@@ -509,7 +509,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
 
     table.query.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
     table.scan.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
-    result = tables.getMembers({"member": "12"}, [])
+    result = tables.getMembers({"member": 12}, [])
     assert json.loads(result["body"])["Items"][0]["membership"] == 12
     assert tables.getMembers({}, [])["statusCode"] == 400
 
@@ -550,8 +550,8 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
     assert tables.enquiry({"boat_name": "Boat"})["statusCode"] == 200
 
     table = MagicMock()
-    table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.key_schema=[{ 'AttributeName': 'ID', 'KeyType': 'HASH'}]
+    table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
 
     table.query.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
     table.scan.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
