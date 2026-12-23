@@ -290,6 +290,8 @@ def test_tables_helpers_get_and_put(aws_resources, monkeypatch):
     assert tables.paramMap("other") == "other"
 
     table = MagicMock()
+    table.key_schema=[{ 'AttributeName': 'oga_no', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
 
     table.query.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1, "Count": 1}
     table.scan.return_value = {"Items": [{"oga_no": 1}, {"oga_no": 2}], "ScannedCount": 2, "Count": 2}
@@ -329,6 +331,9 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
     assert tables.getIsMember({"email": "test@example.com"}) == {"statusCode": 200, "body": json.dumps({"email": "test@example.com", "member": True})}
 
     table = MagicMock()
+    table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+
     table.put_item.side_effect = RuntimeError("database unavailable")
     aws_resources["dynamodb"].Table.return_value = table
     result = tables.getIsMember({"email": "test@example.com"})
@@ -344,6 +349,9 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
 def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
     table = MagicMock()
+    table.key_schema=[{ 'AttributeName': 'ID', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+
     table.query.return_value = {"Items": [{"ID": 1}], "ScannedCount": 2, "Count": 1}
     assert tables.queryOrScan(table, {"ID": [1]}, ["ID"]) == ([{"ID": 1}], 2)
 
@@ -488,6 +496,9 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
     assert tables.paramMap("false") is False
 
     table = MagicMock()
+    table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+
     table.get_item.return_value = {"Item": {"oga_no": "1", "name": "Old"}}
     aws_resources["dynamodb"].Table.return_value = table
     tables.putChangedFields("public", "boats", {"key": {"oga_no": "1"}, "name": "New"})
@@ -498,6 +509,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
     assert "name" not in table.put_item.call_args.kwargs["Item"] or table.put_item.call_args.kwargs["Item"]["name"] == "Boat"
 
     table.query.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
+    table.scan.return_value = {"Items": [{"membership": 12, "interests": "Sailing", "ID": 1}], "ScannedCount": 1, "Count": 1}
     result = tables.getMembers({"member": "12"}, [])
     assert json.loads(result["body"])["Items"][0]["membership"] == 12
     assert tables.getMembers({}, [])["statusCode"] == 400
@@ -539,7 +551,11 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
     assert tables.enquiry({"boat_name": "Boat"})["statusCode"] == 200
 
     table = MagicMock()
+    table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+
     table.query.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
+    table.scan.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
     aws_resources["dynamodb"].Table.return_value = table
     monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
     assert tables.posts("public", "contact", {
@@ -556,25 +572,29 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
     assert tables.gets("public", "broken", {})["statusCode"] in (200, 404)
 
 
-def test_query_scan_fields_pagination_and_gets(monkeypatch, aws_resources):
+def test_query_scan_fields_pagination(monkeypatch, aws_resources):
     tables = importlib.import_module("tables")
 
     table = MagicMock()
-    assert tables.queryOrScan(table, {}, ["name"]) == ([], 0)
+    table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
+    table.local_secondary_indexes=[{'IndexName': 'id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    aws_resources["dynamodb"].Table.return_value = table
+
+    table.scan = MagicMock(return_value={ 'Items': [], 'ScannedCount': 0})
     table.query.reset_mock()
+    wanted = [{"id": 1, "name": "Boat"}]
     table.query.return_value = {
-        "Items": [{"id": 1, "name": "Boat"}],
+        "Items": wanted,
         "ScannedCount": 1,
         "Count": 1,
     }
-    assert tables.queryOrScan(table, {"id": [1]}, ["id name"]) == (
-        [{}],
-        1,
-    )
-    assert tables.queryOrScan(table, {"id": [1]}, ["id", "name"], index="id-index") == (
-        [{"id": 1, "name": "Boat"}],
-        1,
-    )
+    table.scan.return_value = {
+        "Items": wanted,
+        "ScannedCount": 1,
+        "Count": 1,
+    }
+    assert tables.queryOrScan(table, {"id": [1]}, ["id", "name"]) == (wanted, 1)
+    assert tables.queryOrScan(table, {"id": [1]}, ["id", "name"], index="id-index") == (wanted, 1)
 
     table.scan.side_effect = [
         {
@@ -599,24 +619,72 @@ def test_query_scan_fields_pagination_and_gets(monkeypatch, aws_resources):
     assert tables.queryOrScan(table, {"id": [1, 2]}, []) == ([{"id": 2}], 1)
     assert tables.queryOrScan(table, {"a": "1", "b": "2"}, []) == ([{"id": 2}], 1)
 
-    aws_resources["dynamodb"].Table.return_value = table
-    table.scan.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1}
-    table.query.return_value = {"Items": [{"membership": 1, "ID": 1}], "ScannedCount": 1}
-    assert tables.gets("public", "boats", {"fields": "name, oga_no"})["statusCode"] == 200
+def test_gets(monkeypatch, aws_resources):
+    tables = importlib.import_module("tables")
+
+    qos = MagicMock()
+    qos.return_value = [{"name": "boat", "oga_no": 1}], 1
+    monkeypatch.setattr(tables, "queryOrScan", qos)
+
+    assert tables.gets("public", "boats", {"fields": "name,oga_no"})["statusCode"] == 200
+
+
     assert tables.gets("public", "boats", {"fields": "name"})["statusCode"] == 200
     assert tables.gets("public", "broken", None)["statusCode"] == 200
     assert tables.gets("public", "builder", {})["statusCode"] in (400, 404)
+    qos.return_value = [{"ID": 1, "membership": 1}], 1
     assert tables.gets("member", "members", {"member": "1"})["statusCode"] == 200
     monkeypatch.setattr(tables, "queryOrScan", MagicMock(side_effect=RuntimeError("database unavailable")))
     assert tables.gets("public", "boats", {})["statusCode"] == 404
 
+    table = MagicMock()
+    aws_resources["dynamodb"].Table.return_value = table
+
+    table.put_item = MagicMock()
     table.put_item.return_value = {}
     assert tables.puts("public", "", {})["statusCode"] == 404
+    table.put_item.side_effect=RuntimeError('')
     assert tables.puts("public", "boats", {})["statusCode"] == 404
     assert tables.puts("public", "contact", {})["statusCode"] == 404
 
     monkeypatch.setattr(tables, "sendmail", MagicMock(return_value={"statusCode": 200}))
     assert tables.posts("public", "enquiry", {"boat_name": "Boat"})["statusCode"] == 200
+
+
+def test_tables_remaining_statement_paths(monkeypatch, aws_resources):
+    tables = importlib.import_module("tables")
+
+    assert tables.paramMap("[1, 2]") == [1, 2]
+
+    table = MagicMock()
+    table.local_secondary_indexes = []
+    table.key_schema = [{"AttributeName": "ID", "KeyType": "HASH"}]
+    with pytest.raises(Exception, match="bad index"):
+        tables.queryOrScan(table, {}, [], index="missing-index")
+
+    table.query.return_value = {
+        "Items": [{"ID": 1, "name": "Boat"}],
+        "ScannedCount": 1,
+    }
+    assert tables.queryOrScan(table, {"ID": 1}, ["ID name"]) == ([{}], 1)
+
+    query = MagicMock(return_value=([{"ID": "7", "membership": "12"}], 1))
+    monkeypatch.setattr(tables, "queryOrScan", query)
+    result = tables.getMembers({"member": "12"}, ["id"])
+    assert json.loads(result["body"])["Items"] == [{"membership": 12, "id": 7}]
+    assert query.call_args.args[2] == ["ID"]
+
+    query.return_value = ([], 0)
+    assert tables.posts("public", "contact", {"member": 12, "id": 7}) == {
+        "statusCode": 400,
+        "body": json.dumps("bad input"),
+    }
+
+    query.return_value = ([{"ID": 8, "firstname": "A", "email": "a@b.test"}], 1)
+    assert tables.posts("public", "contact", {"member": 12, "id": 7}) == {
+        "statusCode": 404,
+        "body": json.dumps("no such member"),
+    }
 
 
 def test_updates_get_filterable_and_get_boat(monkeypatch):
