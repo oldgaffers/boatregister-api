@@ -29,7 +29,6 @@ def lambda_handler(event, context):
         } 
     method = event.get('httpMethod', rq['http']['method'])
     qsp = event.get('queryStringParameters', {})
-    print(f'!!! {method}, {scope}, {table}, {id},')
     if method == 'GET':
         if table == 'credentials':
             return getCredentials(scope, id)
