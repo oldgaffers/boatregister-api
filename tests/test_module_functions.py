@@ -281,7 +281,6 @@ def test_summary_wrappers_and_openai_response(monkeypatch, aws_clients):
     assert module.summarise("Builder", []) == {"origins": "Founded"}
     client.chat.completions.create.assert_called_once()
 
-
 def test_tables_helpers_get_and_put(aws_resources, monkeypatch):
     tables = importlib.import_module("tables")
     assert tables.map_values({"value": Decimal("3")}) == {"value": 3}
@@ -290,8 +289,8 @@ def test_tables_helpers_get_and_put(aws_resources, monkeypatch):
     assert tables.paramMap("other") == "other"
 
     table = MagicMock()
-    table.key_schema=[{ 'AttributeName': 'oga_no', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.key_schema=[{ 'AttributeName': 'oga_no', 'KeyType': 'HASH'}]
+    table.local_secondary_indexes=[]
 
     table.query.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1, "Count": 1}
     table.scan.return_value = {"Items": [{"oga_no": 1}, {"oga_no": 2}], "ScannedCount": 2, "Count": 2}
