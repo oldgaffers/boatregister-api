@@ -79,30 +79,27 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
             postfilter = True
         else:
             kw['ProjectionExpression'] = ', '.join(fields)
+    skv = None
     if sk is not None and sk in attr_values:
-        pkv = attr_values[pk]
-        if type(pkv) == list:
-            if len(pkv) == 1:
-                pkv = pkv[0]
-            else:
-                pkv = None
-        skv = attr_values[sk]
-        if type(skv) == list:
-            if len(skv) == 1:
-                skv = skv[0]
-            else:
-                skv = None
-        if pkv is not None and skv is not None:
-            kw['KeyConditionExpression'] = Key(pk).eq(pkv) & Key(sk).eq(skv)
-    elif pk in attr_values:
-        pkv = attr_values[pk]
-        if type(pkv) == list:
-            if len(pkv) == 1:
-                pkv = pkv[0]
-            else:
-                pkv = None
-        if pkv is not None:
+        val = attr_values[sk]
+        if type(val) == list:
+            if len(val) == 1:
+                skv = val[0]
+        else:
+            skv = val
+    pkv = None
+    if pk in attr_values:
+        val = attr_values[pk]
+        if type(val) == list:
+            if len(val) == 1:
+                pkv = val[0]
+        else:
+            pkv = val
+    if pkv is not None:
+        if skv is None:
             kw['KeyConditionExpression'] = Key(pk).eq(pkv)
+        else:
+            kw['KeyConditionExpression'] = Key(pk).eq(pkv) & Key(sk).eq(skv)
     if 'KeyConditionExpression' in kw:
         data = ddb_table.query(**kw)
         total = data['ScannedCount']
