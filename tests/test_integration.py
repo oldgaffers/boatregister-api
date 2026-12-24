@@ -13,7 +13,7 @@ def test_get_owners(monkeypatch, aws_resources):
     aws_resources["dynamodb"].Table.return_value = table
     table.scan = MagicMock(return_value = {'Items': [], 'ScannedCount': 0})
     table.key_schema = [{ 'AttributeName': 'ID', 'KeyType': 'HASH'}]
-    table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
+    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
     table.scan = MagicMock(return_value = {'Items': [], 'ScannedCount': 0})
     table.query = MagicMock(return_value = {'Items':   [
       {
