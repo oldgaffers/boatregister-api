@@ -25,7 +25,7 @@ def test_get_owners(monkeypatch, aws_resources):
     ], 'ScannedCount': 2})
     filter = {
         'fields': 'id,membership,firstname,lastname,GDPR',
-        'member': member,
+        'member': f'{member}',
     }
 
     assert tables.gets('member', 'members', filter) == 200
