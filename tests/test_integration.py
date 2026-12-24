@@ -14,19 +14,19 @@ def test_get_owners(monkeypatch, aws_resources):
     table.scan = MagicMock(return_value = {'Items': [], 'ScannedCount': 0})
     table.key_schema = [{ 'AttributeName': 'ID', 'KeyType': 'HASH'}]
     table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
-table.scan = MagicMock(return_value = {'Items': [], 'ScannedCount': 0})
-table.query = MagicMock(return_value = {'Items': [
-{
-'ID': 1, 'membership': member, 'firstname': 'J', 'lastname': '', 'GDPR': True,
-},
-{
-'ID': 2, 'membership': member, 'firstname': 'A', 'lastname': '', 'GDPR': True,
-},
-], 'ScannedCount': 2})
+    table.scan = MagicMock(return_value = {'Items': [], 'ScannedCount': 0})
+    table.query = MagicMock(return_value = {'Items':   [
+      {
+        'ID': 1, 'membership': member, 'firstname': 'J', 'lastname': '', 'GDPR': True,
+      },
+      {
+        'ID': 2, 'membership': member, 'firstname': 'A', 'lastname': '', 'GDPR': True,
+      },
+    ], 'ScannedCount': 2})
     filter = {
         'fields': 'id,membership,firstname,lastname,GDPR',
         'member': member,
-    };
+    }
 
     assert tables.gets('member', 'members', filter) == 200
 
