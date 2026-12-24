@@ -290,7 +290,7 @@ def test_tables_helpers_get_and_put(aws_resources, monkeypatch):
 
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'oga_no', 'KeyType': 'HASH'}]
-    table.local_secondary_indexes=[]
+    table.global_secondary_indexes=[]
 
     table.query.return_value = {"Items": [{"oga_no": 1}], "ScannedCount": 1, "Count": 1}
     table.scan.return_value = {"Items": [{"oga_no": 1}, {"oga_no": 2}], "ScannedCount": 2, "Count": 2}
@@ -331,7 +331,7 @@ def test_tables_getIsMember(monkeypatch, aws_resources, capsys):
 
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.global_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
 
     table.put_item.side_effect = RuntimeError("database unavailable")
     aws_resources["dynamodb"].Table.return_value = table
@@ -349,7 +349,7 @@ def test_tables_posts_and_query_scan():
     tables = importlib.import_module("tables")
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'ID', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.global_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
 
     table.query.return_value = {"Items": [{"ID": 1}], "ScannedCount": 2, "Count": 1}
     assert tables.queryOrScan(table, {"ID": [1]}, ["ID"]) == ([{"ID": 1}], 2)
@@ -496,7 +496,7 @@ def test_tables_put_changed_members_and_posts(monkeypatch, aws_resources):
 
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.global_secondary_indexes=[{'IndexName': 'member-id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
 
     table.get_item.return_value = {"Item": {"oga_no": "1", "name": "Old"}}
     aws_resources["dynamodb"].Table.return_value = table
@@ -551,7 +551,7 @@ def test_tables_contact_enquiry_and_exceptions(monkeypatch, aws_resources):
 
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'ID', 'KeyType': 'HASH'}]
-    table.local_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
+    table.global_secondary_indexes=[{'IndexName': 'membership', 'KeySchema': [{ 'AttributeName': 'membership', 'KeyType': 'HASH'}, { 'AttributeName': 'ID', 'KeyType': 'RANGE'}]}]
 
     table.query.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
     table.scan.return_value = {"Items": [{"ID": 1, "firstname": "A", "email": "a@b.test"}], "ScannedCount": 1}
@@ -576,7 +576,7 @@ def test_query_scan_fields_pagination(monkeypatch, aws_resources):
 
     table = MagicMock()
     table.key_schema=[{ 'AttributeName': 'name', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]
-    table.local_secondary_indexes=[{'IndexName': 'id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
+    table.global_secondary_indexes=[{'IndexName': 'id-index', 'KeySchema': [{ 'AttributeName': 'id', 'KeyType': 'HASH'}, { 'AttributeName': '_', 'KeyType': 'RANGE'}]}]
     aws_resources["dynamodb"].Table.return_value = table
 
     table.scan = MagicMock(return_value={ 'Items': [], 'ScannedCount': 0})
@@ -655,16 +655,45 @@ def test_tables_remaining_statement_paths(monkeypatch, aws_resources):
 
     assert tables.paramMap("[1, 2]") == [1, 2]
 
+    missing_indexes = MagicMock()
+    missing_indexes.global_secondary_indexes = None
+    with pytest.raises(Exception, match="secondary index provided when none on table"):
+        tables.queryOrScan(missing_indexes, {}, [], index="missing-index")
+
     table = MagicMock()
-    table.local_secondary_indexes = []
+    table.global_secondary_indexes = []
     table.key_schema = [{"AttributeName": "ID", "KeyType": "HASH"}]
     with pytest.raises(Exception, match="bad index"):
         tables.queryOrScan(table, {}, [], index="missing-index")
 
+    table.key_schema = [
+        {"AttributeName": "ID", "KeyType": "HASH"},
+        {"AttributeName": "created", "KeyType": "RANGE"},
+    ]
     table.query.return_value = {
-        "Items": [{"ID": 1, "name": "Boat"}],
+        "Items": [{"ID": 1, "created": "today"}],
         "ScannedCount": 1,
     }
+    assert tables.queryOrScan(
+        table, {"ID": 1, "created": "today"}, []
+    ) == ([{"ID": 1, "created": "today"}], 1)
+
+    table.scan.return_value = {
+        "Items": [{"ID": 1, "created": "today", "status": "active"},
+                  {"ID": 2, "created": "today", "status": "inactive"}],
+        "ScannedCount": 2,
+    }
+    assert tables.queryOrScan(table, {"created": "today"}, []) == (
+        [{"ID": 1, "created": "today", "status": "active"},
+         {"ID": 2, "created": "today", "status": "inactive"}],
+        2,
+    )
+    assert tables.queryOrScan(
+        table,
+        {"ID": [1, 2], "created": ["today"], "status": "active"},
+        [],
+    ) == ([{"ID": 1, "created": "today", "status": "active"}], 2)
+
     assert tables.queryOrScan(table, {"ID": 1}, ["ID name"]) == ([{}], 1)
 
     query = MagicMock(return_value=([{"ID": "7", "membership": "12"}], 1))
@@ -683,6 +712,10 @@ def test_tables_remaining_statement_paths(monkeypatch, aws_resources):
     assert tables.posts("public", "contact", {"member": 12, "id": 7}) == {
         "statusCode": 404,
         "body": json.dumps("no such member"),
+    }
+    assert tables.posts("public", "contact", {"member": 12}) == {
+        "statusCode": 400,
+        "body": json.dumps("no member id provided"),
     }
 
 

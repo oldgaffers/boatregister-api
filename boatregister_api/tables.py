@@ -62,7 +62,10 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
     kw = {}
     postfilter = False
     if index:
-        lsi = [i for i in ddb_table.local_secondary_indexes if i['IndexName'] == index]
+        indexes = ddb_table.global_secondary_indexes
+        if indexes is None:
+            raise Exception("secondary index provided when none on table")
+        lsi = [i for i in indexes if i['IndexName'] == index]
         if len(lsi) == 0:
             raise Exception('bad index')
         kw['IndexName'] = index
@@ -124,11 +127,8 @@ def queryOrScan(ddb_table, attr_values, fields, index=None):
         for item in items:
             wanted = True
             for k,v in filter.items():
-                try:
-                    if item.get(k) not in v:
-                        wanted = False
-                except:
-                    print('!!', item, k, v)
+                if item.get(k) not in v:
+                    wanted = False
             if wanted:
                 r.append(item)
         items = r
@@ -149,14 +149,14 @@ def getMembers(p, fields):
             'statusCode': 400,
             'body': json.dumps("missing member parameter")
         }
+    f2 = [f for f in fields if f != 'id']
     if 'id' in fields:
-        fields = [f for f in fields if f != 'id']
-        fields.append('ID')
+        f2.append('ID')
     members = p['member']
     if type(members) != 'list':
         members = [members]
-    items, total = queryOrScan(ddb_table, {'membership': members}, fields, index='member-id-index')
-    items = [mapf(item) for item in items]
+    rows, total = queryOrScan(ddb_table, {'membership': members}, f2, index='member-id-index')
+    items = [mapf(item) for item in rows]
     return {
         'statusCode': 200,
         'body': json.dumps({ 'Items': items, 'Count': len(items), 'ScannedCount': total})
