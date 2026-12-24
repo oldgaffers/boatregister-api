@@ -28,9 +28,10 @@ def test_get_owners(monkeypatch, aws_resources):
         'member': f'{member}',
     }
 
-    r = tables.gets('member', 'members', filter)
-    assert r['statusCode'] == 200
-    assert r['Count'] == 2
+    result = tables.gets('member', 'members', filter)
+    assert result['statusCode'] == 200
+    j = json.loads(result["body"])
+    assert j['Count'] == 2
 
 def test_fleets(monkeypatch, aws_resources):
     tables = importlib.import_module("tables")
